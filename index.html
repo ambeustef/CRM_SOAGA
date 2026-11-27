@@ -297,6 +297,26 @@ tbody tr:hover{background:var(--surface-2)}
 .qbadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:10.5px;letter-spacing:0;text-transform:none;background:var(--accent-soft);color:var(--accent-ink)}
 .qbadge.ok{background:#E3F1E6;color:#1E6B34}
 .imp-unk{color:var(--terracotta);font-style:italic}
+.fund-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.fund{padding:16px;display:flex;flex-direction:column;gap:12px}
+.fund-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.fund-name{font-weight:700;font-size:14.5px}
+.fund-vl{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;padding:10px 12px;border-radius:10px;background:var(--surface-2)}
+.fund-vl .k,.fund-risk .k{font-size:11px;color:var(--text-faint)}
+.fund-vl .v{font-weight:700;font-size:13.5px;margin-top:2px}
+.fund-vl .up{color:var(--success)} .fund-vl .dn{color:var(--critical)}
+.fund-risk{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.srri{display:inline-flex;gap:3px}
+.srri i{font-style:normal;width:20px;height:20px;border-radius:5px;display:grid;place-items:center;font-size:10.5px;font-weight:600;background:var(--surface-2);color:var(--text-faint);border:1px solid var(--border)}
+.srri i.on.r1{background:var(--success);color:#fff;border-color:transparent}
+.srri i.on.r2{background:var(--warning);color:#fff;border-color:transparent}
+.srri i.on.r3{background:var(--critical);color:#fff;border-color:transparent}
+.fund-desc{margin:0;font-size:12.5px;color:var(--text-muted);line-height:1.5}
+.fund-kv{grid-template-columns:128px 1fr;margin:0;font-size:12.5px}
+.fund .btn{align-self:flex-start;margin-top:auto}
+.fund-sugg{list-style:none;margin:6px 0 12px;padding:0}
+.fund-sugg li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border);font-size:12.5px}
+.fund-sugg li b{font-weight:600}
 .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .kcard .meta{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .kcard .amt{font-family:"Roboto Mono",monospace;font-size:11.5px;color:var(--text-muted);font-weight:600}
@@ -463,6 +483,30 @@ var LEGACY_STAGES = {prospect:'rdv_planifie', opportunite:'proposition'};
 /* Étapes « en cours » dont le montant compte dans la valeur du pipeline */
 var PIPELINE_STAGES = ['rdv_planifie','rdv_realise','proposition','souscription'];
 var LOST_REASONS = ['Rendement jugé insuffisant','Besoin de liquidité','Injoignable','Offre concurrente','Délai / pas le bon moment','Montant insuffisant','Autre'];
+/* ===================== catalogue FCP (cahier des charges M2.3) =====================
+   Source : fonds.json (mis à jour sans toucher à la page) ; copie de secours ci-dessous
+   pour l'Artefact Claude. Après une mise à jour de fonds.json, recopier son contenu ici. */
+var FUNDS_FALLBACK = /*FONDS_JSON*/{"source": "soaga.net — Nos fonds (fiches produits)", "date": "2026-11-25", "note": "VL, variation et YTD : à mettre à jour régulièrement. srri = indicateur de risque 1 à 7 ; horizon = durée de placement conseillée en années ; minimum, frais, indice, objectif, encours, volatilité (1 an, %), lancement, performance depuis l'origine (%) et agrément : fiches produits soaga.net au 25/11/2026. Le DICI et le prospectus se téléchargent depuis la fiche (url).", "fonds": [{"code": "FCPACTIONS", "nom": "FCP SOAGA Épargne Actions", "categorie": "Actions", "variation": -8.5074, "ytd": 29.8186, "vl": 15374.28, "srri": 5, "horizon": 5, "minimum": "1 part", "fraisSouscription": "2 % max.", "fraisRachat": "2 % max.", "fraisGestion": "2 % / an", "vlOrigine": 5000, "indice": "100 % BRVM Composite", "objectif": "10 % / an en moyenne sur 5 ans", "encours": "8,3 Md F CFA", "volatilite": 10.91, "lancement": "2020-04-29", "perfOrigine": 207.49, "agrement": "FCP/2020-02/NI-O1/2020", "description": "Produit d'épargne dynamique investi sur la BRVM, avec un rendement moyen annuel espéré de 10 % sur 5 ans.", "url": "https://soaga.net/en/funds/FCPACTIONS-fcp-soaga-épargne-actions"}, {"code": "FCPSA", "nom": "FCP SOAGA Épargne Active", "categorie": "Diversifiés", "variation": -4.49, "ytd": 13.4677, "vl": 16628.48, "srri": 4, "horizon": 5, "minimum": "1 part", "fraisSouscription": "2 % max.", "fraisRachat": "1 % max.", "fraisGestion": "1,75 % / an", "vlOrigine": 10000, "indice": "50 % BRVM Composite + 50 % rendement cible 6 %", "objectif": "8 % / an en moyenne sur 5 ans", "encours": "32,8 Md F CFA", "volatilite": 5.64, "lancement": "2016-10-24", "perfOrigine": 66.28, "agrement": "FCP/2016-03", "description": "Produit d'épargne diversifié (actions, obligations, titres monétaires), avec un rendement moyen annuel espéré de 8 % sur 5 ans. Un produit rentable avec un risque mesuré.", "url": "https://soaga.net/en/funds/FCPSA-fcp-soaga-épargne-active"}, {"code": "FCPSD", "nom": "FCP SOAGA Épargne Dynamique", "categorie": "Actions", "variation": -7.7122, "ytd": 27.827, "vl": 9749.58, "srri": 5, "horizon": 5, "minimum": "1 part", "fraisSouscription": "2 % max.", "fraisRachat": "2 % max.", "fraisGestion": "2 % / an", "vlOrigine": 5000, "indice": "100 % BRVM Composite", "objectif": "10 % / an en moyenne sur 5 ans", "encours": "17,9 Md F CFA", "volatilite": 10.81, "lancement": "2023-06-16", "perfOrigine": 94.99, "agrement": "FCP/2023-04", "description": "Produit d'épargne investi sur les actions de la BRVM, avec un rendement moyen annuel espéré de 10 % sur 5 ans.", "url": "https://soaga.net/en/funds/FCPSD-fcp-soaga-épargne-dynamique"}, {"code": "OBLIGATIONS", "nom": "FCP SOAGA Épargne Obligations", "categorie": "Obligataires", "variation": 0.7637, "ytd": 5.7136, "vl": 6951.27, "srri": 2, "horizon": 2, "minimum": "1 part", "fraisSouscription": "1 % max.", "fraisRachat": "0,5 % max.", "fraisGestion": "1 % / an", "vlOrigine": 5000, "indice": "Rendement cible 6 %", "objectif": "6 % net / an minimum sur 2 ans", "encours": "37 Md F CFA", "volatilite": 0.97, "lancement": "2021-04-28", "perfOrigine": 39.03, "agrement": "FCP/2021-02", "description": "Investit au minimum 90 % de ses actifs en obligations et assimilés. Rendement minimum annuel espéré de 6 % net sur 2 ans. Un placement réglementé et sécurisé.", "url": "https://soaga.net/en/funds/OBLIGATIONS-fcp-soaga-épargne-obligations"}, {"code": "FCPSQ", "nom": "FCP SOAGA Épargne Quiétude", "categorie": "Obligataires", "variation": 0.5155, "ytd": 5.3404, "vl": 6662.88, "srri": 3, "horizon": 5, "minimum": "1 part", "fraisSouscription": "1 % max.", "fraisRachat": "0,5 % max.", "fraisGestion": "1 % / an", "vlOrigine": 5000, "indice": "Rendement cible 6 %", "objectif": "Rendement cible 6 %", "encours": "47,6 Md F CFA", "volatilite": 3.03, "lancement": "2023-06-16", "perfOrigine": 33.26, "agrement": "FCP/2023-05", "description": "Fonds obligataire à rendement cible de 6 %.", "url": "https://soaga.net/en/funds/FCPSQ-fcp-soaga-épargne-quiétude"}, {"code": "FCPSR", "nom": "FCP SOAGA Épargne Sérénité", "categorie": "Obligataires", "variation": -0.0733, "ytd": 6.0354, "vl": 18046.33, "srri": 2, "horizon": 2, "minimum": "1 part", "fraisSouscription": "1 % max.", "fraisRachat": "0,5 % max.", "fraisGestion": "1 % / an", "vlOrigine": 10000, "indice": "Rendement cible 6 %", "objectif": "6 % net / an minimum sur 2 ans", "encours": "39,7 Md F CFA", "volatilite": 1.62, "lancement": "2016-10-24", "perfOrigine": 80.46, "agrement": "FCP/2016-04/NI-O2/2018", "description": "Investit au minimum 90 % de ses actifs en obligations et assimilés. Rendement minimum annuel espéré de 6 % net sur 2 ans. Accessible à partir de 10 000 FCFA, retrait possible à tout moment sans pénalité.", "url": "https://soaga.net/en/funds/FCPSR-fcp-soaga-épargne-sérénité"}, {"code": "FCPSS", "nom": "FCP SOAGA Épargne Souveraine", "categorie": "Obligataires", "variation": 0.7981, "ytd": 3.612, "vl": 10356.63, "srri": 3, "horizon": 2, "minimum": "1 part", "fraisSouscription": "1 % HT max.", "fraisRachat": "—", "fraisGestion": "0,75 % / an", "vlOrigine": 10000, "indice": "Rendement cible 6 %", "objectif": "Rendement régulier, cible 6 %", "encours": "9,2 Md F CFA", "volatilite": 2.26, "lancement": "2026-06-30", "perfOrigine": 3.57, "agrement": "FCP/2026-07 / P-01-2026", "description": "Stratégie axée sur la stabilité, la liquidité et un rendement régulier : investit principalement dans les obligations souveraines de l'UMOA.", "url": "https://soaga.net/en/funds/FCPSS-fcp-soaga-épargne-souveraine"}, {"code": "FCPSP", "nom": "FCP SOAGA Patrimoine", "categorie": "Diversifiés", "variation": -2.9249, "ytd": 1.6894, "vl": 10164.87, "srri": 3, "horizon": 5, "minimum": "1 part", "fraisSouscription": "2 %", "fraisRachat": "1 %", "fraisGestion": "—", "vlOrigine": 10000, "indice": "50 % BRVM Composite + 50 % OAT", "objectif": "Performance, équilibre et résilience", "encours": "5,5 Md F CFA", "volatilite": 4.76, "lancement": "2026-06-30", "perfOrigine": 1.65, "agrement": "FCP/2026-06", "description": "Portefeuille piloté activement par SOAGA, qui répartit et ajuste en permanence l'investissement entre les fonds SOAGA selon les opportunités du marché.", "url": "https://soaga.net/en/funds/FCPSP-fcp-soaga-patrimoine"}, {"code": "FCPST", "nom": "FCP SOAGA Trésorerie", "categorie": "Monétaire", "variation": 0.4159, "ytd": 4.7636, "vl": 10897.21, "srri": 1, "horizon": 1, "minimum": "1 part", "fraisSouscription": "0,5 %", "fraisRachat": "0,5 %", "fraisGestion": "Néant", "vlOrigine": 10000, "indice": "Rendement cible 5 %", "objectif": "Supérieur au taux des DAT", "encours": "39,9 Md F CFA", "volatilite": 0.41, "lancement": "2025-04-28", "perfOrigine": 8.97, "agrement": "FCP/2025-04", "description": "Placement à faible risque pour les excédents de trésorerie, au rendement espéré supérieur au taux des DAT. Capital sécurisé, liquidité quotidienne. Conçu pour les institutionnels, trésoriers d'entreprise et professionnels du chiffre.", "url": "https://soaga.net/en/funds/FCPST-fcp-soaga-trésorerie"}, {"code": "SICAVAD", "nom": "SICAV Abdou Diouf", "categorie": "Diversifiés", "variation": -3.526, "ytd": 7.0714, "vl": 1788118.73, "srri": 4, "horizon": 5, "minimum": "1 action", "fraisSouscription": "0,5 % max.", "fraisRachat": "3,5 % max.", "fraisGestion": "1,75 % / an", "vlOrigine": 1000000, "indice": "70 % BRVM Composite + 30 % rendement cible 6 %", "objectif": "", "encours": "31,4 Md F CFA", "volatilite": 7.16, "lancement": "2002-10-07", "perfOrigine": 78.81, "agrement": "SICAV/03-01", "description": "SICAV diversifiée gérée par SOAGA.", "url": "https://soaga.net/en/funds/SICAVAD-sicav-abdou-diouf"}]}/*FIN_FONDS_JSON*/;
+var FUNDS = {date:FUNDS_FALLBACK.date, list:FUNDS_FALLBACK.fonds};
+(function(){
+  if(!window.fetch || location.protocol==='file:') return;
+  fetch('fonds.json',{cache:'no-cache'}).then(function(r){ return r.ok?r.json():null; }).then(function(d){
+    if(d && d.fonds && d.fonds.length){ FUNDS={date:d.date, list:d.fonds}; if(typeof render==='function' && S && (S.route==='catalogue'||S.drawer.open)) render(); }
+  }).catch(function(){});
+})();
+var RISK_LEVELS = ['Prudent','Équilibré','Dynamique'];
+function fundRisk(f){ var r=Number(f.srri)||0; return r<=2?'Prudent':r<=4?'Équilibré':'Dynamique'; }
+function horizonYears(label){ return {'Moins d\u20191 an':1,'1 à 3 ans':3,'3 à 5 ans':5,'Plus de 5 ans':99}[label]; }
+/* FCP adaptés au profil : risque du fonds ≤ tolérance du prospect et horizon du fonds ≤ son horizon */
+function fundsForProfile(c){
+  if(!c.riskProfile) return [];
+  var maxRisk=RISK_LEVELS.indexOf(c.riskProfile), maxH=c.horizon?horizonYears(c.horizon):99;
+  return FUNDS.list.filter(function(f){ return RISK_LEVELS.indexOf(fundRisk(f))<=maxRisk && (Number(f.horizon)||0)<=maxH; })
+    .sort(function(a,b){ return (b.srri-a.srri) || (b.ytd-a.ytd); });
+}
+function fmtPct(v,dec){ if(v===null||v===undefined||v==='') return '—'; var n=Number(v); return (n>0?'+':n<0?'\u2212':'')+Math.abs(n).toLocaleString('fr-FR',{minimumFractionDigits:dec==null?2:dec,maximumFractionDigits:dec==null?2:dec})+' %'; }
+function fmtVl(v){ return Number(v).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' F CFA'; }
+function srriScale(n){ var h='<span class="srri" title="Indicateur de risque '+n+' sur 7">'; for(var i=1;i<=7;i++) h+='<i class="'+(i<=n?'on r'+(n<=2?1:n<=4?2:3):'')+'">'+i+'</i>'; return h+'</span>'; }
 function campaignDatalist(){ return '<datalist id="dl-campaigns">'+((S.campaigns||[]).map(function(k){return '<option value="'+esc(k.name||'')+'">';}).join(''))+'</datalist>'; }
 function stageSince(c){ return c.stageSince || c.createdAt || null; }
 function daysIn(iso){ if(!iso) return null; var d=(Date.now()-new Date(iso).getTime())/86400000; return isNaN(d)?null:Math.max(0,Math.floor(d)); }
@@ -503,9 +547,9 @@ var CONTACT_FIELD_LABELS = {stage:'Étape', score:'Score', amount:'Montant', pro
 var ROLES = {commercial:'Commercial', service_client:'Service client', marketing:'Marketing', direction:'Direction', admin:'Administrateur'};
 // Modules visibles par rôle ; Direction et Administrateur voient tout
 var ROLE_ACCESS = {
-  commercial:['dashboard','leads','pipeline','clients','activities','kb'],
-  service_client:['dashboard','clients','activities','tickets','kb'],
-  marketing:['dashboard','leads','campaigns','kb','reports'],
+  commercial:['dashboard','leads','pipeline','clients','catalogue','activities','kb'],
+  service_client:['dashboard','clients','catalogue','activities','tickets','kb'],
+  marketing:['dashboard','leads','catalogue','campaigns','kb','reports'],
   direction:'all', admin:'all'
 };
 var ROLE_DESC = {
@@ -541,7 +585,8 @@ var ICONS = {
   campaign:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6l-5 4H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a4 4 0 0 1 0 7"/><path d="M18.5 5.5a8 8 0 0 1 0 13"/>',
   book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   reports:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 15l3.5-5 3 3L19 7"/>',
-  team:'<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/>'
+  team:'<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/>',
+  funds:'<path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>'
 };
 function icon(name,size){return '<svg width="'+(size||16)+'" height="'+(size||16)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[name]+'</svg>';}
 
@@ -550,6 +595,7 @@ var NAV = [
   {id:'leads',label:'Leads',icon:'leads',count:true},
   {id:'pipeline',label:'Pipeline',icon:'pipeline'},
   {id:'clients',label:'Clients & partenaires',icon:'clients'},
+  {id:'catalogue',label:'Catalogue FCP',icon:'funds'},
   {id:'activities',label:'Activités & tâches',icon:'activities',count:true},
   {id:'tickets',label:'Tickets',icon:'tickets',count:true},
   {id:'campaigns',label:'Campagnes',icon:'campaign'},
@@ -1162,6 +1208,7 @@ function topbarConfig(route){
     case 'leads': return {title:'Leads',crumb:'Capture, qualification et affectation',newLabel:'Nouveau lead',search:true};
     case 'pipeline': return {title:'Pipeline commercial',crumb:'Glissez une fiche pour changer son étape',newLabel:'Nouvelle opportunité',search:false};
     case 'clients': return {title:'Clients & partenaires',crumb:'Vue 360° du portefeuille',newLabel:'Nouveau client',search:true};
+    case 'catalogue': return {title:'Catalogue FCP',crumb:'Fonds SOAGA : VL, performances, risque et conditions',newLabel:'',search:true,noNew:true};
     case 'activities': return {title:'Activités & tâches',crumb:'Rendez-vous, relances et tâches',newLabel:'Nouvelle activité',search:false};
     case 'tickets': return {title:'Tickets & réclamations',crumb:'Suivi du service client et des SLA',newLabel:'Nouveau ticket',search:false};
     case 'campaigns': return {title:'Campagnes marketing',crumb:'Segments, scénarios multicanaux — statistiques simulées',newLabel:'Nouvelle campagne',search:false};
@@ -1730,6 +1777,43 @@ function viewKb(){
   return html;
 }
 
+/* ===================== view: catalogue FCP ===================== */
+function viewCatalogue(){
+  var cats=[]; FUNDS.list.forEach(function(f){ if(cats.indexOf(f.categorie)<0) cats.push(f.categorie); });
+  var cf=S.fundCat||'all', rf=S.fundRisk||'all';
+  var list=FUNDS.list.filter(function(f){ return (cf==='all'||f.categorie===cf) && (rf==='all'||fundRisk(f)===rf); });
+  if(S.search){ var q=normText(S.search); list=list.filter(function(f){ return normText(f.nom+' '+f.categorie+' '+(f.description||'')).indexOf(q)>=0; }); }
+  var html='<div class="page-head"><div><h2>Catalogue FCP</h2><p>Les fonds SOAGA à présenter au bon prospect : VL, performances, niveau de risque et conditions de souscription.</p></div>'+
+    '<div class="toolbar">'+['all'].concat(cats).map(function(c){ return '<button class="chip'+(cf===c?' on':'')+'" data-fund-cat="'+esc(c)+'">'+(c==='all'?'Toutes catégories':esc(c))+'</button>'; }).join('')+'</div></div>';
+  html+='<div class="toolbar" style="margin:-4px 0 14px"><span class="row-sub">Profil de risque :</span>'+['all'].concat(RISK_LEVELS).map(function(r){ return '<button class="chip'+(rf===r?' on':'')+'" data-fund-risk="'+r+'">'+(r==='all'?'Tous':r)+'</button>'; }).join('')+
+    '<span class="row-sub" style="margin-left:auto">VL au '+fmtDate(FUNDS.date)+' · source soaga.net</span></div>';
+  if(!list.length){ return html+'<div class="card">'+emptyState('funds','Aucun fonds','Changez de filtre ou de recherche.')+'</div>'; }
+  html+='<div class="fund-grid">';
+  list.forEach(function(f){
+    html+='<div class="card fund">'+
+      '<div class="fund-top"><div><div class="fund-name">'+esc(f.nom)+'</div><div class="row-sub">'+esc(f.categorie)+' · lancé le '+fmtDate(f.lancement)+'</div></div><span class="badge '+(fundRisk(f)==='Prudent'?'badge-success':fundRisk(f)==='Équilibré'?'badge-warning':'badge-critical')+'">'+fundRisk(f)+'</span></div>'+
+      '<div class="fund-vl"><div><div class="k">Valeur liquidative</div><div class="v mono">'+fmtVl(f.vl)+'</div></div>'+
+        '<div><div class="k">Depuis le 1er janvier</div><div class="v mono '+(f.ytd>=0?'up':'dn')+'">'+fmtPct(f.ytd)+'</div></div>'+
+        '<div><div class="k">Depuis l\u2019origine</div><div class="v mono '+(f.perfOrigine>=0?'up':'dn')+'">'+fmtPct(f.perfOrigine)+'</div></div></div>'+
+      '<div class="fund-risk"><span class="k">Risque (SRRI)</span>'+srriScale(Number(f.srri)||0)+'<span class="row-sub">volatilité 1 an '+fmtPct(f.volatilite).replace('+','')+'</span></div>'+
+      (f.description?'<p class="fund-desc">'+esc(f.description)+'</p>':'')+
+      '<div class="kv fund-kv">'+
+        '<div class="k">Horizon conseillé</div><div class="v">'+(f.horizon?f.horizon+' an'+(f.horizon>1?'s':'')+' minimum':'—')+'</div>'+
+        '<div class="k">Souscription min.</div><div class="v">'+esc(f.minimum||'—')+' <span class="row-sub">(≈ '+fmtVl(f.vl)+')</span></div>'+
+        (f.objectif?'<div class="k">Objectif</div><div class="v">'+esc(f.objectif)+'</div>':'')+
+        '<div class="k">Indice de référence</div><div class="v">'+esc(f.indice||'—')+'</div>'+
+        '<div class="k">Frais</div><div class="v">Souscription '+esc(f.fraisSouscription||'—')+' · rachat '+esc(f.fraisRachat||'—')+' · gestion '+esc(f.fraisGestion||'—')+'</div>'+
+        '<div class="k">Encours</div><div class="v">'+esc(f.encours||'—')+'</div>'+
+        '<div class="k">Agrément</div><div class="v mono">'+esc(f.agrement||'—')+'</div>'+
+      '</div>'+
+      (f.url?'<a class="btn btn-sm btn-ghost" href="'+esc(f.url)+'" target="_blank" rel="noopener">Fiche, DICI et prospectus sur soaga.net ↗</a>':'')+
+    '</div>';
+  });
+  html+='</div>';
+  html+='<p class="row-sub" style="margin-top:12px">Les performances passées ne préjugent pas des performances futures. Profil de risque déduit du SRRI : 1–2 Prudent, 3–4 Équilibré, 5–7 Dynamique.</p>';
+  return html;
+}
+
 /* ===================== view: reports ===================== */
 function viewReports(){
   var owners=uniqueOwners();
@@ -1824,6 +1908,7 @@ function render(){
     case 'leads': html=viewLeads(); break;
     case 'pipeline': html=viewPipeline(); break;
     case 'clients': html=viewClients(); break;
+    case 'catalogue': html=viewCatalogue(); break;
     case 'activities': html=viewActivities(); break;
     case 'tickets': html=viewTickets(); break;
     case 'campaigns': html=viewCampaigns(); break;
@@ -1916,6 +2001,12 @@ function drawerInfos(c){
       if(f.type==='amount') return '<div class="field"><label>'+f.label+' (FCFA)</label><input type="number" min="0" step="50000" data-q="'+f.id+'" value="'+(Number(v)||'')+'" placeholder="0"></div>';
       return '<div class="field"><label>'+f.label+'</label><select data-q="'+f.id+'"><option value="">—</option>'+f.options.map(function(o){return '<option'+(v===o?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select></div>';
     }).join('')+'</div>';
+    if(c.riskProfile){
+      var sug=fundsForProfile(c);
+      html+='<div class="field"><label>FCP adaptés au profil <span class="mini">'+esc(c.riskProfile)+(c.horizon?', horizon '+esc(c.horizon.toLowerCase()):'')+'</span></label>'+
+        (sug.length?'<ul class="fund-sugg">'+sug.map(function(f){ return '<li><span><b>'+esc(f.nom.replace(/^FCP SOAGA /,''))+'</b> <span class="row-sub">· '+esc(f.categorie)+' · SRRI '+f.srri+'/7 · '+f.horizon+' an'+(f.horizon>1?'s':'')+' min.</span></span><span class="mono row-sub">'+fmtPct(f.ytd)+' YTD</span></li>'; }).join('')+'</ul>'
+          :'<div class="row-sub" style="margin:4px 0 12px">Aucun fonds ne correspond à la fois à cette tolérance au risque et à cet horizon.</div>')+'</div>';
+    }
     if(miss.length && (c.stage==='nouveau'||c.stage==='a_qualifier')) html+='<div class="row-sub" style="margin:-4px 0 10px">À compléter pour passer en « Qualifié » : '+miss.map(function(f){return f.label.toLowerCase();}).join(', ')+'.</div>';
     html+='<div class="section-title">Parcours</div>';
     html+='<div class="field"><label>Étape du parcours <span class="mini">depuis le '+fmtDate(stageSince(c))+' ('+fmtDays(daysIn(stageSince(c)))+')</span></label><select data-field="stage">'+STAGES.map(function(s){return '<option value="'+s.id+'"'+(c.stage===s.id?' selected':'')+'>'+s.label+'</option>';}).join('')+'</select></div>';
@@ -2342,6 +2433,8 @@ function exportContactsCsv(){
 
 /* ===================== event delegation ===================== */
 document.addEventListener('click',function(e){
+  var fc=e.target.closest('[data-fund-cat]'); if(fc){ S.fundCat=fc.getAttribute('data-fund-cat'); render(); return; }
+  var fr=e.target.closest('[data-fund-risk]'); if(fr){ S.fundRisk=fr.getAttribute('data-fund-risk'); render(); return; }
   var navA=e.target.closest('[data-nav]');
   if(navA){ e.preventDefault(); setRoute(navA.getAttribute('data-nav')); return; }
 
