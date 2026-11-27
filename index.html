@@ -317,6 +317,22 @@ tbody tr:hover{background:var(--surface-2)}
 .fund-sugg{list-style:none;margin:6px 0 12px;padding:0}
 .fund-sugg li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border);font-size:12.5px}
 .fund-sugg li b{font-weight:600}
+.rdv-cal{display:grid;grid-template-columns:52px repeat(5,1fr);overflow:hidden}
+.rdv-hours .rdv-h{font-size:10.5px;color:var(--text-faint);text-align:right;padding-right:6px;transform:translateY(-6px)}
+.rdv-dh{height:34px;display:flex;align-items:center;gap:6px;padding:0 8px;font-size:12px;font-weight:600;border-bottom:1px solid var(--border);text-transform:capitalize}
+.rdv-day{border-left:1px solid var(--border)} .rdv-day.today .rdv-dh{color:var(--accent)} .rdv-day.today .rdv-col{background:rgba(153,0,0,.025)}
+.rdv-col{position:relative}
+.rdv-slot{position:absolute;left:0;right:0;border-top:1px dashed var(--border);cursor:pointer}
+.rdv-slot:hover{background:var(--accent-soft)}
+.rdv-ev{position:absolute;left:4px;right:4px;border-radius:6px;padding:3px 6px;font-size:11px;line-height:1.3;overflow:hidden;cursor:pointer;border-left:3px solid;z-index:1;box-shadow:var(--shadow)}
+.rdv-ev div{color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rdv-ev.st-programme{background:var(--navy-soft);border-color:var(--navy)}
+.rdv-ev.st-confirme{background:#E3ECFB;border-color:#2F5FB3}
+.rdv-ev.st-realise{background:var(--success-soft);border-color:var(--success)}
+.rdv-ev.st-reporte{background:var(--surface-2);border-color:var(--text-faint);opacity:.7}
+.rdv-ev.st-non_honore{background:var(--critical-soft);border-color:var(--critical);opacity:.8}
+.rdv-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 8px;vertical-align:middle}
+.rdv-dot.st-programme{background:var(--navy)} .rdv-dot.st-confirme{background:#2F5FB3} .rdv-dot.st-realise{background:var(--success)} .rdv-dot.st-reporte{background:var(--text-faint)} .rdv-dot.st-non_honore{background:var(--critical)}
 td.overdue{color:var(--critical);font-weight:600}
 .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .kcard .meta{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
@@ -535,8 +551,8 @@ var TICKET_CATS = ['Compte & accès','Produit / épargne','Facturation','Réclam
 var PRIORITIES = {basse:{label:'Basse',hours:120,cls:'badge-muted'},normale:{label:'Normale',hours:72,cls:'badge-navy'},haute:{label:'Haute',hours:24,cls:'badge-warning'},urgente:{label:'Urgente',hours:4,cls:'badge-critical'}};
 var TICKET_STATUSES = {ouvert:{label:'Ouvert',cls:'badge-critical'},en_cours:{label:'En cours',cls:'badge-warning'},resolu:{label:'Résolu',cls:'badge-success'},ferme:{label:'Fermé',cls:'badge-muted'}};
 var TASK_STATUS_LABELS = {a_faire:'À faire', fait:'Terminée'};
-var ENTITY_LABELS = {opportunity:'Opportunité', contact:'Fiche', task:'Tâche', ticket:'Ticket', interaction:'Échange', campaign:'Campagne', kb:'Article', team:'Rôle', import:'Import de fichier'};
-var ENTITY_GENDER = {opportunity:'f', contact:'f', task:'f', ticket:'m', interaction:'m', campaign:'f', kb:'m', team:'m', import:'m'};
+var ENTITY_LABELS = {appointment:'Rendez-vous', opportunity:'Opportunité', contact:'Fiche', task:'Tâche', ticket:'Ticket', interaction:'Échange', campaign:'Campagne', kb:'Article', team:'Rôle', import:'Import de fichier'};
+var ENTITY_GENDER = {appointment:'m', opportunity:'f', contact:'f', task:'f', ticket:'m', interaction:'m', campaign:'f', kb:'m', team:'m', import:'m'};
 var PARTICIPLE = {
   create:{f:'créée',m:'créé'},
   update:{f:'modifiée',m:'modifié'},
@@ -548,7 +564,7 @@ var CONTACT_FIELD_LABELS = {stage:'Étape', score:'Score', amount:'Montant', pro
 var ROLES = {commercial:'Commercial', service_client:'Service client', marketing:'Marketing', direction:'Direction', admin:'Administrateur'};
 // Modules visibles par rôle ; Direction et Administrateur voient tout
 var ROLE_ACCESS = {
-  commercial:['dashboard','leads','pipeline','opportunities','clients','catalogue','activities','kb'],
+  commercial:['dashboard','leads','pipeline','opportunities','rdv','clients','catalogue','activities','kb'],
   service_client:['dashboard','clients','catalogue','activities','tickets','kb'],
   marketing:['dashboard','leads','catalogue','campaigns','kb','reports'],
   direction:'all', admin:'all'
@@ -587,6 +603,7 @@ var ICONS = {
   book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   reports:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 15l3.5-5 3 3L19 7"/>',
   team:'<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   funds:'<path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>'
 };
@@ -597,6 +614,7 @@ var NAV = [
   {id:'leads',label:'Leads',icon:'leads',count:true},
   {id:'pipeline',label:'Pipeline',icon:'pipeline'},
   {id:'opportunities',label:'Opportunités',icon:'target',count:true},
+  {id:'rdv',label:'Rendez-vous',icon:'clock',count:true},
   {id:'clients',label:'Clients & partenaires',icon:'clients'},
   {id:'catalogue',label:'Catalogue FCP',icon:'funds'},
   {id:'activities',label:'Activités & tâches',icon:'activities',count:true},
@@ -610,9 +628,9 @@ var NAV = [
 /* ===================== state ===================== */
 var S = {
   route:'dashboard',
-  opps:[], oppPipe:'all', oppStatus:'ouverte',
+  opps:[], oppPipe:'all', oppStatus:'ouverte', rdvs:[], rdvWeek:0, rdvOwner:'all',
   contacts:[], tasks:[], tickets:[], interactions:[], audit:[], team:[], campaigns:[], kb:[],
-  loaded:{opps:false,contacts:false,tasks:false,tickets:false,interactions:false,audit:false,team:false,campaigns:false,kb:false},
+  loaded:{rdvs:false,opps:false,contacts:false,tasks:false,tickets:false,interactions:false,audit:false,team:false,campaigns:false,kb:false},
   me:null, profileCache:{}, canEdit:false, myRole:'commercial', members:null,
   db:null, userCap:null,
   search:'', leadFilter:'all', clientFilter:'all', taskFilter:'open', ticketFilter:'open',
@@ -707,7 +725,7 @@ function diffContactFields(before,after,fields){
 }
 function auditEntityIcon(entityType){
   return entityType==='contact'?'leads': entityType==='task'?'activities': entityType==='ticket'?'tickets':
-    entityType==='opportunity'?'target': entityType==='campaign'?'campaign': entityType==='kb'?'book': entityType==='team'?'team': entityType==='import'?'reports':'activities';
+    entityType==='appointment'?'clock': entityType==='opportunity'?'target': entityType==='campaign'?'campaign': entityType==='kb'?'book': entityType==='team'?'team': entityType==='import'?'reports':'activities';
 }
 function auditTitle(entry){
   var g=ENTITY_GENDER[entry.entityType]||'m';
@@ -1228,6 +1246,13 @@ function subscribeAll(){
     render();
   }, function(err){ console.warn('campaigns',err); S.loaded.campaigns=true; render(); });
 
+  S.db.collection('appointments').orderBy('createdAt','desc').onSnapshot(function(snap){
+    S.rdvs = snap.docs.map(function(d){ return Object.assign({_id:d.id}, d.data()); });
+    S.loaded.rdvs = true;
+    ensureProfiles(S.rdvs.map(function(r){return r.ownerId;}), render);
+    renderNav(); render();
+  }, function(err){ console.warn('appointments',err); S.loaded.rdvs=true; render(); });
+
   S.db.collection('opportunities').orderBy('createdAt','desc').onSnapshot(function(snap){
     S.opps = snap.docs.map(function(d){ return Object.assign({_id:d.id}, d.data()); });
     S.loaded.opps = true;
@@ -1260,7 +1285,8 @@ function writeCheck(){
 function renderNav(){
   var html='';
   NAV.filter(function(n){ return canAccess(n.id); }).forEach(function(n){
-    var count = n.id==='opportunities' ? S.opps.filter(function(o){return o.status==='ouverte' && oppAlerts(o).length;}).length
+    var count = n.id==='rdv' ? rdvMissingReports().length
+      : n.id==='opportunities' ? S.opps.filter(function(o){return o.status==='ouverte' && oppAlerts(o).length;}).length
       : n.id==='leads' ? S.contacts.filter(function(c){return !c.isPartner && LEAD_STAGES.indexOf(c.stage)>=0;}).length
       : n.id==='activities' ? S.tasks.filter(function(t){return t.status!=='fait';}).length
       : n.id==='tickets' ? openTicketsCount()
@@ -1279,6 +1305,7 @@ function topbarConfig(route){
     case 'leads': return {title:'Leads',crumb:'Capture, qualification et affectation',newLabel:'Nouveau lead',search:true};
     case 'pipeline': return {title:'Pipeline commercial',crumb:'Glissez une fiche pour changer son étape',newLabel:'Nouvelle opportunité',search:false};
     case 'clients': return {title:'Clients & partenaires',crumb:'Vue 360° du portefeuille',newLabel:'Nouveau client',search:true};
+    case 'rdv': return {title:'Rendez-vous',crumb:'Calendrier des commerciaux, comptes rendus et rappels',newLabel:'Nouveau RDV',search:false};
     case 'opportunities': return {title:'Opportunités & propositions',crumb:'FCP proposé, montant visé, échéance et probabilité',newLabel:'Nouvelle opportunité',search:true};
     case 'catalogue': return {title:'Catalogue FCP',crumb:'Fonds SOAGA : VL, performances, risque et conditions',newLabel:'',search:true,noNew:true};
     case 'activities': return {title:'Activités & tâches',crumb:'Rendez-vous, relances et tâches',newLabel:'Nouvelle activité',search:false};
@@ -1893,6 +1920,154 @@ function viewCatalogue(){
   return html;
 }
 
+/* ===================== rendez-vous (cahier M4, §10.3) =====================
+   Heures affichées et saisies à l'heure locale du navigateur. */
+var RDV_TYPES = {decouverte:{l:'Découverte',d:30}, presentation:{l:'Présentation FCP',d:45}, entreprise:{l:'Entreprise',d:60}};
+var RDV_PLACES = ['Agence Cotonou','Succursale Abidjan','Visio Teams','Téléphone'];
+var RDV_STATUS = {programme:'Programmé', confirme:'Confirmé', realise:'Réalisé', reporte:'Reporté', non_honore:'Non honoré'};
+var RDV_RULES = {buffer:15, maxPerDay:6, startMin:8*60, endMin:17*60+30, days:[1,2,3,4,5]};
+function rdvActive(r){ return r.status==='programme'||r.status==='confirme'||r.status==='realise'; }
+function rdvEnd(r){ return new Date(new Date(r.start).getTime()+(Number(r.duration)||30)*60000); }
+function stageIdx(id){ return STAGES.map(function(x){return x.id;}).indexOf(id); }
+/* compte rendu obligatoire après le RDV (§10.3 : dans le jour ouvré suivant) */
+function rdvMissingReports(){ var now=Date.now(); return S.rdvs.filter(function(r){ return (r.status==='programme'||r.status==='confirme') && rdvEnd(r).getTime()<now; }); }
+function rdvCheck(d,ignoreId){
+  var st=new Date(d.start), en=new Date(st.getTime()+d.duration*60000), m0=st.getHours()*60+st.getMinutes(), m1=m0+d.duration;
+  if(RDV_RULES.days.indexOf(st.getDay())<0) return 'Les rendez-vous se prennent du lundi au vendredi.';
+  if(m0<RDV_RULES.startMin || m1>RDV_RULES.endMin) return 'Hors horaires d\u2019ouverture (8 h 00 – 17 h 30).';
+  var same=S.rdvs.filter(function(r){ return r._id!==ignoreId && r.ownerId===d.ownerId && rdvActive(r); });
+  var clash=same.filter(function(r){ var a=new Date(r.start).getTime()-RDV_RULES.buffer*60000, b=rdvEnd(r).getTime()+RDV_RULES.buffer*60000; return st.getTime()<b && en.getTime()>a; })[0];
+  if(clash){ var cc=byId(S.contacts,clash.contactId); return 'Créneau déjà pris : RDV à '+new Date(clash.start).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(cc?' avec '+esc(cc.name):'')+' (temps tampon de '+RDV_RULES.buffer+' min entre deux RDV).'; }
+  var dayN=same.filter(function(r){ return new Date(r.start).toDateString()===st.toDateString(); }).length;
+  if(dayN>=RDV_RULES.maxPerDay) return 'Maximum de '+RDV_RULES.maxPerDay+' RDV par commercial et par jour atteint.';
+  return '';
+}
+function weekStart(offset){ var d=new Date(); d.setHours(0,0,0,0); var day=(d.getDay()+6)%7; d.setDate(d.getDate()-day+offset*7); return d; }
+function teamOptions(sel){
+  var ids={}; (S.team||[]).forEach(function(t){ids[t._id]=1;}); (S.members||[]).forEach(function(m){ids[m._id]=1;}); if(S.me&&S.me.id) ids[S.me.id]=1;
+  return Object.keys(ids).map(function(id){ return '<option value="'+id+'"'+(id===sel?' selected':'')+'>'+esc(profileName(id)||'Membre')+'</option>'; }).join('');
+}
+function hhmm(min){ return (min<600?'0':'')+Math.floor(min/60)+':'+(min%60<10?'0':'')+(min%60); }
+
+function viewRdv(){
+  var ws=weekStart(S.rdvWeek), we=new Date(ws.getTime()+5*86400000);
+  var mine=S.me&&S.me.id, list=S.rdvs.filter(function(r){ return S.rdvOwner==='all' || r.ownerId===mine; });
+  var html='<div class="page-head"><div><h2>Rendez-vous</h2><p>Découverte (30 min), présentation FCP (45 min) ou entreprise (60 min) — à l\u2019agence, en visio ou par téléphone.</p></div>'+
+    '<div class="toolbar"><button class="chip'+(S.rdvOwner==='all'?' on':'')+'" data-rdv-owner="all">Toute l\u2019équipe</button><button class="chip'+(S.rdvOwner==='me'?' on':'')+'" data-rdv-owner="me">Mes RDV</button></div></div>';
+  var miss=rdvMissingReports().filter(function(r){ return S.rdvOwner==='all' || r.ownerId===mine; });
+  if(miss.length) html+='<div class="notice warn"><b>'+miss.length+' compte'+(miss.length>1?'s':'')+' rendu'+(miss.length>1?'s':'')+' à saisir</b> — obligatoire après chaque RDV, dans le jour ouvré suivant : '+miss.slice(0,4).map(function(r){ var c=byId(S.contacts,r.contactId); return '<button class="linkish" data-open-rdv="'+r._id+'">'+esc(c?c.name:'RDV')+' ('+fmtDate(r.start)+')</button>'; }).join(', ')+(miss.length>4?'…':'')+'</div>';
+  html+='<div class="toolbar" style="margin-bottom:10px"><button class="btn btn-sm btn-ghost" data-rdv-week="-1">‹</button><button class="btn btn-sm btn-ghost" data-rdv-week="0">Cette semaine</button><button class="btn btn-sm btn-ghost" data-rdv-week="1">›</button>'+
+    '<b style="margin-left:6px">Semaine du '+ws.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})+' au '+new Date(we.getTime()-86400000).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})+'</b>'+
+    '<span class="row-sub" style="margin-left:auto">Cliquez sur un créneau libre pour planifier · '+Object.keys(RDV_STATUS).map(function(k){return '<span class="rdv-dot st-'+k+'"></span>'+RDV_STATUS[k];}).join(' ')+'</span></div>';
+  var H0=RDV_RULES.startMin, H1=RDV_RULES.endMin, PX=1.1;
+  html+='<div class="card rdv-cal"><div class="rdv-hours"><div class="rdv-dh"></div>';
+  for(var m=H0;m<H1;m+=60) html+='<div class="rdv-h" style="height:'+(60*PX)+'px">'+hhmm(m)+'</div>';
+  html+='</div>';
+  for(var i=0;i<5;i++){
+    var day=new Date(ws.getTime()+i*86400000), isToday=day.toDateString()===new Date().toDateString();
+    var evs=list.filter(function(r){ return new Date(r.start).toDateString()===day.toDateString(); });
+    html+='<div class="rdv-day'+(isToday?' today':'')+'"><div class="rdv-dh">'+day.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})+' <span class="row-sub">'+evs.filter(rdvActive).length+'</span></div>';
+    html+='<div class="rdv-col" style="height:'+((H1-H0)*PX)+'px" data-rdv-day="'+day.toISOString()+'">';
+    for(var k=H0;k<H1;k+=30) html+='<div class="rdv-slot" style="top:'+((k-H0)*PX)+'px;height:'+(30*PX)+'px" data-rdv-slot="'+k+'"></div>';
+    evs.forEach(function(r){
+      var st=new Date(r.start), mm=st.getHours()*60+st.getMinutes(), c=byId(S.contacts,r.contactId);
+      html+='<div class="rdv-ev st-'+r.status+'" data-open-rdv="'+r._id+'" style="top:'+((mm-H0)*PX)+'px;height:'+Math.max(22,(Number(r.duration)||30)*PX-2)+'px">'+
+        '<b>'+st.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</b> '+esc(c?c.name:(r.contactName||''))+'<div>'+esc((RDV_TYPES[r.type]||{}).l||'')+' · '+esc(r.location||'')+(S.rdvOwner==='all'?' · '+esc(profileName(r.ownerId)||''):'')+'</div></div>';
+    });
+    html+='</div></div>';
+  }
+  html+='</div>';
+  html+='<p class="row-sub" style="margin-top:10px">Règles : 8 h 00 – 17 h 30 du lundi au vendredi, '+RDV_RULES.buffer+' min de temps tampon entre deux RDV, '+RDV_RULES.maxPerDay+' RDV maximum par commercial et par jour. Rappels au prospect prévus J-1 à 17 h et H-2 (envoi automatique au lot 2). Synchronisation Outlook et page publique de réservation : à venir.</p>';
+  return html;
+}
+
+function drawerRdv(c){
+  var mine=S.rdvs.filter(function(r){return r.contactId===c._id;}).sort(function(a,b){return new Date(b.start)-new Date(a.start);});
+  var html='<div class="section-title">Rendez-vous ('+mine.length+') <button class="btn btn-sm btn-ghost" style="float:right;margin-top:-6px" data-new-rdv="'+c._id+'">+ Planifier</button></div>';
+  if(!mine.length) return html+'<div class="row-sub" style="margin:0 0 12px">Aucun rendez-vous.</div>';
+  return html+'<ul class="fund-sugg">'+mine.map(function(r){
+    return '<li data-open-rdv="'+r._id+'" style="cursor:pointer"><span><span class="rdv-dot st-'+r.status+'"></span><b>'+fmtDateTime(r.start)+'</b> <span class="row-sub">· '+esc((RDV_TYPES[r.type]||{}).l||'')+' · '+esc(r.location||'')+'</span></span><span class="row-sub">'+RDV_STATUS[r.status]+(rdvMissingReports().indexOf(r)>=0?' · CR à saisir':'')+'</span></li>';
+  }).join('')+'</ul>';
+}
+
+function modalRdv(rdvId,contactId,preset){
+  var r=rdvId?byId(S.rdvs,rdvId):null, cid=r?r.contactId:contactId, c=cid?byId(S.contacts,cid):null;
+  var start=r?new Date(r.start):(preset?new Date(preset):null);
+  if(!start){ start=new Date(Date.now()+86400000); while(RDV_RULES.days.indexOf(start.getDay())<0) start=new Date(start.getTime()+86400000); start.setHours(10,0,0,0); }
+  var dateV=start.getFullYear()+'-'+('0'+(start.getMonth()+1)).slice(-2)+'-'+('0'+start.getDate()).slice(-2), minV=start.getHours()*60+start.getMinutes();
+  var slots=''; for(var m=RDV_RULES.startMin;m<RDV_RULES.endMin;m+=15) slots+='<option value="'+m+'"'+(m===minV?' selected':'')+'>'+hhmm(m)+'</option>';
+  var past=r && rdvEnd(r).getTime()<Date.now();
+  var body=(r&&rdvMissingReports().indexOf(r)>=0?'<div class="notice warn"><b>Compte rendu à saisir.</b> Le RDV est passé : indiquez s\u2019il a eu lieu et saisissez le compte rendu.</div>':'')+
+    '<div class="field"><label>Prospect / client *</label>'+(c?'<input value="'+esc(contactDisplayName(c))+'" disabled><input type="hidden" id="r-contact" value="'+c._id+'">'
+      :'<select id="r-contact"><option value="">— Choisir —</option>'+activeContacts().filter(function(x){return x.stage!=='perdu';}).map(function(x){return '<option value="'+x._id+'">'+esc(contactDisplayName(x))+'</option>';}).join('')+'</select>')+'</div>'+
+    '<div class="field-row"><div class="field"><label>Type *</label><select id="r-type">'+Object.keys(RDV_TYPES).map(function(k){return '<option value="'+k+'"'+(((r&&r.type)||(c&&c.leadType==='entreprise'?'entreprise':'decouverte'))===k?' selected':'')+'>'+RDV_TYPES[k].l+' ('+RDV_TYPES[k].d+' min)</option>';}).join('')+'</select></div>'+
+      '<div class="field"><label>Lieu *</label><select id="r-place">'+RDV_PLACES.map(function(x){return '<option'+(((r&&r.location)||'Agence Cotonou')===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div></div>'+
+    '<div class="field-row"><div class="field"><label>Date *</label><input type="date" id="r-date" value="'+dateV+'"></div><div class="field"><label>Heure *</label><select id="r-time">'+slots+'</select></div>'+
+      '<div class="field"><label>Commercial *</label><select id="r-owner">'+teamOptions((r&&r.ownerId)||(c&&c.ownerId)||(S.me&&S.me.id))+'</select></div></div>'+
+    '<div id="r-err"></div>'+
+    '<div class="field"><label>Objet</label><input id="r-subject" value="'+esc((r&&r.subject)||'')+'" placeholder="Ex. présentation d\u2019Épargne Sérénité"></div>';
+  if(r){
+    body+='<div class="section-title" style="margin-top:6px">Suivi</div><div class="field"><label>Statut</label><select id="r-status">'+Object.keys(RDV_STATUS).map(function(k){return '<option value="'+k+'"'+(r.status===k?' selected':'')+'>'+RDV_STATUS[k]+'</option>';}).join('')+'</select></div>'+
+      '<div class="field"><label>Compte rendu'+(past?' *':'')+'</label><textarea id="r-report" rows="4" placeholder="Besoins exprimés, FCP présentés, objections, prochaine étape…">'+esc(r.report||'')+'</textarea></div>';
+  } else {
+    body+='<div class="row-sub">Le prospect passera à l\u2019étape « RDV planifié ». Rappels prévus J-1 à 17 h et H-2.</div>';
+  }
+  openModal(r?'Rendez-vous — '+esc(c?contactDisplayName(c):''):'Nouveau rendez-vous', body,
+    '<button class="btn btn-ghost" id="modal-cancel">Annuler</button><button class="btn btn-accent" id="r-save">'+(r?'Enregistrer':'Planifier')+'</button>');
+  document.getElementById('modal-cancel').onclick=closeModal;
+  document.getElementById('modal-close').onclick=closeModal;
+  function read(){
+    var dt=document.getElementById('r-date').value, mm=Number(document.getElementById('r-time').value), t=RDV_TYPES[document.getElementById('r-type').value];
+    var st=dt?new Date(dt+'T00:00:00'):null; if(st) st.setMinutes(mm);
+    return {contactId:document.getElementById('r-contact').value, type:document.getElementById('r-type').value, duration:t.d, location:document.getElementById('r-place').value,
+      start:st?st.toISOString():null, ownerId:document.getElementById('r-owner').value||null, subject:document.getElementById('r-subject').value.trim()};
+  }
+  function check(){ var d=read(); var e=(d.start&&d.ownerId)?rdvCheck(d,r&&r._id):''; var st=document.getElementById('r-status'); if(st && !rdvActive({status:st.value})) e=''; document.getElementById('r-err').innerHTML=e?'<div class="notice crit">'+e+'</div>':''; return e; }
+  ['r-type','r-date','r-time','r-owner'].forEach(function(id){ document.getElementById(id).addEventListener('change',check); });
+  check();
+  document.getElementById('r-save').onclick=function(){
+    var d=read();
+    if(!d.contactId||!d.start||!d.ownerId){ toast('Prospect, date, heure et commercial sont requis.'); return; }
+    var status=r?document.getElementById('r-status').value:'programme', report=r?document.getElementById('r-report').value.trim():'';
+    if(rdvActive({status:status}) && check()) return;
+    if(status==='realise' && !report){ toast('Le compte rendu est obligatoire pour un RDV réalisé.'); return; }
+    if(r && past && status!=='reporte' && status!=='non_honore' && !report){ toast('RDV passé : saisissez le compte rendu, ou indiquez « Non honoré » / « Reporté ».'); return; }
+    if(!writeCheck()) return;
+    var cc=byId(S.contacts,d.contactId), now=nowISO(), label=(cc?cc.name:'')+' — '+new Date(d.start).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    d.contactName=cc?contactDisplayName(cc):''; d.updatedAt=now;
+    if(!r){
+      Object.assign(d,{status:'programme', createdBy:(S.me&&S.me.id)||null, createdAt:now});
+      S.db.collection('appointments').add(d).then(function(ref){
+        toast('Rendez-vous planifié.'); logAudit('appointment', ref.id, label, 'create', null); closeModal();
+        /* §5 : passage automatique en « RDV planifié » à la réservation ; un RDV pris par le commercial vaut 1re prise en charge */
+        if(cc && stageIdx(cc.stage)<stageIdx('rdv_planifie') && cc.stage!=='perdu') moveStage(cc._id,'rdv_planifie',null,true);
+      }).catch(function(e){ toast('Erreur : '+e.message); });
+      return;
+    }
+    d.status=status; d.report=report;
+    var labels={start:'Date',type:'Type',location:'Lieu',ownerId:'Commercial',subject:'Objet',status:'Statut',report:'Compte rendu'};
+    var fmt=function(k,v){ return k==='start'?fmtDateTime(v):k==='type'?((RDV_TYPES[v]||{}).l||'—'):k==='status'?(RDV_STATUS[v]||'—'):k==='ownerId'?(profileName(v)||'—'):k==='report'?(v?(v.length>50?v.slice(0,50)+'…':v):'(vide)'):(v||'—'); };
+    var changes=Object.keys(labels).filter(function(k){ return String(r[k]==null?'':r[k])!==String(d[k]==null?'':d[k]); }).map(function(k){ return {field:k, fieldLabel:labels[k], from:fmt(k,r[k]), to:fmt(k,d[k])}; });
+    if(!changes.length){ toast('Aucune modification à enregistrer.'); return; }
+    var patch={updatedAt:now, contactName:d.contactName, duration:d.duration}; changes.forEach(function(ch){ patch[ch.field]=d[ch.field]; });
+    if(status==='realise' && r.status!=='realise') patch.doneAt=now;
+    S.db.collection('appointments').doc(r._id).update(patch).then(function(){
+      toast('Rendez-vous mis à jour.'); logAudit('appointment', r._id, label, 'update', changes); closeModal();
+      if(status===r.status || !cc) return;
+      if(status==='realise' && stageIdx(cc.stage)<stageIdx('rdv_realise') && cc.stage!=='perdu') moveStage(cc._id,'rdv_realise',null,true);
+      if(status==='non_honore'){
+        /* §10.3 : message de reprogrammation à H+2 (envoi automatique au lot 2) → tâche de rappel */
+        var t='Reprogrammer le RDV non honoré — '+(cc.name||'');
+        S.db.collection('tasks').add({title:t, type:'relance', dueDate:new Date(Date.now()+2*3600000).toISOString(), contactId:cc._id, status:'a_faire',
+          notes:'Créée automatiquement : RDV du '+fmtDateTime(r.start)+' non honoré. Proposer un nouveau créneau.', assigneeId:r.ownerId||null, createdBy:(S.me&&S.me.id)||null, createdAt:now})
+          .then(function(ref){ logAudit('task', ref.id, t, 'create', null); });
+        toast('Tâche de reprogrammation créée.');
+      }
+      if(status==='reporte') setTimeout(function(){ modalRdv(null,cc._id,null); toast('Choisissez le nouveau créneau.'); },350);
+    }).catch(function(e){ toast('Erreur : '+e.message); });
+  };
+}
+
 /* ===================== opportunités & propositions (cahier M3, M2.4, M2.5) ===================== */
 var OPP_PIPELINES = {particuliers:'Particuliers', entreprises:'Entreprises (épargne salariale)', institutionnels:'Institutionnels', versements:'Versements additionnels clients'};
 var OPP_STATUS = {ouverte:'Ouverte', gagnee:'Gagnée', perdue:'Perdue'};
@@ -2212,6 +2387,7 @@ function render(){
     case 'clients': html=viewClients(); break;
     case 'catalogue': html=viewCatalogue(); break;
     case 'opportunities': html=viewOpportunities(); break;
+    case 'rdv': html=viewRdv(); break;
     case 'activities': html=viewActivities(); break;
     case 'tickets': html=viewTickets(); break;
     case 'campaigns': html=viewCampaigns(); break;
@@ -2263,8 +2439,8 @@ function renderDrawer(){
   d.innerHTML=html;
 }
 function drawerJournal(c){
-  var oppIds=S.opps.filter(function(o){return o.contactId===c._id;}).map(function(o){return o._id;});
-  var items=S.audit.filter(function(a){return (a.entityType==='contact' && a.entityId===c._id) || (a.entityType==='opportunity' && oppIds.indexOf(a.entityId)>=0);});
+  var oppIds=S.opps.filter(function(o){return o.contactId===c._id;}).map(function(o){return o._id;}).concat(S.rdvs.filter(function(r){return r.contactId===c._id;}).map(function(r){return r._id;}));
+  var items=S.audit.filter(function(a){return (a.entityType==='contact' && a.entityId===c._id) || ((a.entityType==='opportunity'||a.entityType==='appointment') && oppIds.indexOf(a.entityId)>=0);});
   var html='<div class="section-title">Journal des modifications ('+items.length+')</div>';
   if(!items.length){ html+=emptyState('activities','Aucune action enregistrée','Les créations, modifications et suppressions liées à cette fiche apparaîtront ici, avec l\'auteur et la date.'); return html; }
   html+='<div class="timeline">';
@@ -2314,6 +2490,7 @@ function drawerInfos(c){
         (sug.length?'<ul class="fund-sugg">'+sug.map(function(f){ return '<li><span><b>'+esc(f.nom.replace(/^FCP SOAGA /,''))+'</b> <span class="row-sub">· '+esc(f.categorie)+' · SRRI '+f.srri+'/7 · '+f.horizon+' an'+(f.horizon>1?'s':'')+' min.</span></span><span class="mono row-sub">'+fmtPct(f.ytd)+' YTD</span></li>'; }).join('')+'</ul>'
           :'<div class="row-sub" style="margin:4px 0 12px">Aucun fonds ne correspond à la fois à cette tolérance au risque et à cet horizon.</div>')+'</div>';
     }
+    html+=drawerRdv(c);
     html+=drawerOpps(c);
     if(miss.length && (c.stage==='nouveau'||c.stage==='a_qualifier')) html+='<div class="row-sub" style="margin:-4px 0 10px">À compléter pour passer en « Qualifié » : '+miss.map(function(f){return f.label.toLowerCase();}).join(', ')+'.</div>';
     html+='<div class="section-title">Parcours</div>';
@@ -2659,14 +2836,14 @@ function toggleTask(t){
     logAudit('task', t._id, t.title, 'update', [{field:'status',fieldLabel:'Statut',from:TASK_STATUS_LABELS[t.status]||t.status,to:TASK_STATUS_LABELS[newStatus]||newStatus}]);
   }).catch(function(e){ toast('Erreur : '+e.message); });
 }
-function moveStage(contactId,newStage,lost){
+function moveStage(contactId,newStage,lost,auto){
   if(!writeCheck()) return;
   var c=byId(S.contacts,contactId);
   if(c && c.stage===newStage) return;
   /* Perdu : motif obligatoire (cahier des charges §5, M3.3) */
   if(newStage==='perdu' && !lost){ modalLostReason(contactId); return; }
   /* Qualifié : fiche de qualification complétée (cahier des charges §5) */
-  if(c && (newStage==='qualifie' || PIPELINE_STAGES.indexOf(newStage)>=0) && (c.stage==='nouveau'||c.stage==='a_qualifier')){
+  if(!auto && c && (newStage==='qualifie' || PIPELINE_STAGES.indexOf(newStage)>=0) && (c.stage==='nouveau'||c.stage==='a_qualifier')){
     var miss=qualifMissing(c);
     if(miss.length){
       toast('Complétez d\u2019abord la fiche de qualification ('+miss.length+' champ'+(miss.length>1?'s':'')+' manquant'+(miss.length>1?'s':'')+').');
@@ -2753,6 +2930,11 @@ function exportContactsCsv(){
 
 /* ===================== event delegation ===================== */
 document.addEventListener('click',function(e){
+  var orv=e.target.closest('[data-open-rdv]'); if(orv){ modalRdv(orv.getAttribute('data-open-rdv'),null,null); return; }
+  var nrv=e.target.closest('[data-new-rdv]'); if(nrv){ modalRdv(null,nrv.getAttribute('data-new-rdv'),null); return; }
+  var rwk=e.target.closest('[data-rdv-week]'); if(rwk){ var v=Number(rwk.getAttribute('data-rdv-week')); S.rdvWeek = v===0?0:S.rdvWeek+v; render(); return; }
+  var row=e.target.closest('[data-rdv-owner]'); if(row){ S.rdvOwner=row.getAttribute('data-rdv-owner'); render(); return; }
+  var rsl=e.target.closest('[data-rdv-slot]'); if(rsl){ var dd=new Date(rsl.closest('[data-rdv-day]').getAttribute('data-rdv-day')); dd.setMinutes(Number(rsl.getAttribute('data-rdv-slot'))); modalRdv(null,null,dd.toISOString()); return; }
   var oo=e.target.closest('[data-open-opp]'); if(oo){ modalOpp(oo.getAttribute('data-open-opp'),null); return; }
   var no=e.target.closest('[data-new-opp]'); if(no){ modalOpp(null,no.getAttribute('data-new-opp')); return; }
   var op=e.target.closest('[data-opp-pipe]'); if(op){ S.oppPipe=op.getAttribute('data-opp-pipe'); render(); return; }
@@ -2770,6 +2952,7 @@ document.addEventListener('click',function(e){
     if(S.route==='dashboard' && !hasFullAccess() && S.myRole==='marketing'){ modalNewCampaign(); return; }
     if(S.route==='activities'){ modalNewTask(null); return; }
     if(S.route==='opportunities'){ modalOpp(null,null); return; }
+    if(S.route==='rdv'){ modalRdv(null,null,null); return; }
     if(S.route==='tickets'){ modalNewTicket(null); return; }
     if(S.route==='campaigns'){ modalNewCampaign(); return; }
     if(S.route==='kb'){ modalNewKbArticle(); return; }
