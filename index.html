@@ -333,6 +333,16 @@ tbody tr:hover{background:var(--surface-2)}
 .rdv-ev.st-non_honore{background:var(--critical-soft);border-color:var(--critical);opacity:.8}
 .rdv-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 8px;vertical-align:middle}
 .rdv-dot.st-programme{background:var(--navy)} .rdv-dot.st-confirme{background:#2F5FB3} .rdv-dot.st-realise{background:var(--success)} .rdv-dot.st-reporte{background:var(--text-faint)} .rdv-dot.st-non_honore{background:var(--critical)}
+.day-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+@media (max-width:1200px){.day-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:620px){.day-grid{grid-template-columns:1fr}}
+.day-col{display:flex;flex-direction:column;gap:7px;min-width:0}
+.day-h{font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.day-col .mini-row .t{min-width:0;font-size:12.5px}
+.funnel-row.f2{grid-template-columns:118px 1fr 34px 54px 46px}
+.funnel-row .rate{font-size:11.5px;color:var(--success);font-family:"Roboto Mono",monospace} .funnel-row .rate.low{color:var(--critical)}
+.funnel-row .dur{font-size:11px;color:var(--text-faint);text-align:right}
+.kpi-mini{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:12.5px} .kpi-mini .good{color:var(--success)} .kpi-mini .bad{color:var(--critical)}
 td.overdue{color:var(--critical);font-weight:600}
 .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .kcard .meta{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
@@ -1536,6 +1546,85 @@ function pCampaigns(){
   });
   return html+'</div></div>';
 }
+/* ===================== pilotage (cahier §8) ===================== */
+function monthStart(){ var d=new Date(); return new Date(d.getFullYear(),d.getMonth(),1).getTime(); }
+function oppsOf(ownerId){ return S.opps.filter(function(o){ return !ownerId || o.ownerId===ownerId; }); }
+/* Pipeline : opportunités ouvertes (montant et prévision pondérée) */
+function kOppPipe(opps,label){
+  var open=opps.filter(function(o){return o.status==='ouverte';}), amt=0, w=0, risk=0;
+  open.forEach(function(o){ amt+=Number(o.amount)||0; w+=oppWeighted(o); if(oppAlerts(o).length) risk++; });
+  var pct=amt?Math.round(w/amt*100):0;
+  return kpiCard('var(--gold)','target',label,'<div><div class="val sm">'+countSpan(w,'amount',fmtAmount(w))+'</div><div class="sub">pondéré · '+open.length+' opportunité'+(open.length>1?'s':'')+' ouvertes pour '+fmtAmount(amt)+'</div></div>'+
+    '<div class="segbar"><span style="width:'+pct+'%;background:var(--accent)"></span></div>'+
+    '<div class="seglegend"><span'+(risk?' style="color:var(--critical)"':'')+'><i style="background:'+(risk?'var(--critical)':'var(--success)')+'"></i>'+(risk?risk+' à relancer':'aucune opportunité dormante')+'</span></div>');
+}
+/* Collecte gagnée : opportunités gagnées ce mois (avant validation VALORIX) */
+function kCollecte(opps,label){
+  var ms=monthStart(), won=opps.filter(function(o){ return o.status==='gagnee' && o.closedAt && new Date(o.closedAt).getTime()>=ms; });
+  var amt=won.reduce(function(t,o){return t+(Number(o.amount)||0);},0), cl={}; won.forEach(function(o){cl[o.contactId]=1;});
+  return kpiCard('var(--success)','reports',label,'<div><div class="val sm">'+countSpan(amt,'amount',fmtAmount(amt))+'</div><div class="sub up">'+won.length+' souscription'+(won.length>1?'s':'')+' gagnée'+(won.length>1?'s':'')+' · '+Object.keys(cl).length+' client'+(Object.keys(cl).length>1?'s':'')+'</div>'+
+    '<div class="sub">objectif mensuel : à fixer dans les Paramètres</div></div>');
+}
+/* « Ma journée » du commercial (§8, tableau « Ma journée ») */
+function pMyDay(id){
+  var today=new Date().toDateString(), now=Date.now();
+  var rdv=S.rdvs.filter(function(r){ return (!id||r.ownerId===id) && rdvActive(r) && new Date(r.start).toDateString()===today; }).sort(function(a,b){return new Date(a.start)-new Date(b.start);});
+  var leads=activeContacts().filter(function(c){ return (!id||c.ownerId===id) && c.stage==='nouveau'; }).map(function(c){return {c:c,st:leadSla(c)};}).filter(function(x){return x.st&&x.st.state!=='done';})
+    .sort(function(a,b){ return (a.st.left||-1e9)-(b.st.left||-1e9); });
+  var late=S.tasks.filter(function(t){ return (!id||!t.assigneeId||t.assigneeId===id) && isTaskLate(t); });
+  var props=S.opps.filter(function(o){ return (!id||o.ownerId===id) && o.status==='ouverte' && (o.proposalStatus==='envoyee'||o.proposalStatus==='ouverte') && o.proposalSentAt && daysIn(o.proposalSentAt)>=3; });
+  var crs=rdvMissingReports().filter(function(r){ return !id||r.ownerId===id; });
+  function col(title,n,items,empty){ return '<div class="day-col"><div class="day-h">'+title+' <span class="badge '+(n?'badge-accent':'badge-muted')+'">'+n+'</span></div>'+(items||'<div class="row-sub">'+empty+'</div>')+'</div>'; }
+  function row(attr,main,sub){ return '<div class="mini-row" style="cursor:pointer" '+attr+'><span class="t">'+main+(sub?'<div class="row-sub">'+sub+'</div>':'')+'</span></div>'; }
+  var html='<div class="card panel rise" style="--i:'+(DB.i++)+';margin-bottom:14px"><h3>'+(id?'Ma journée':'La journée de l\u2019équipe')+' <span class="mini">'+new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+'</span></h3><div class="day-grid">';
+  html+=col('RDV du jour',rdv.length,rdv.map(function(r){ var c=byId(S.contacts,r.contactId); return row('data-open-rdv="'+r._id+'"','<b>'+new Date(r.start).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</b> '+esc(c?c.name:''),esc((RDV_TYPES[r.type]||{}).l||'')+' · '+esc(r.location||'')); }).join(''),'Aucun rendez-vous aujourd\u2019hui.');
+  html+=col('Leads à traiter',leads.length,leads.slice(0,5).map(function(x){ return row('data-open-contact="'+x.c._id+'"',esc(contactDisplayName(x.c)),slaBadge(x.c)); }).join(''),'Tous les nouveaux leads sont pris en charge.');
+  html+=col('Relances en retard',late.length,late.slice(0,5).map(function(t){ var c=t.contactId?byId(S.contacts,t.contactId):null; return row(c?'data-open-contact="'+c._id+'"':'',esc(t.title),'échéance '+fmtDate(t.dueDate)); }).join(''),'Aucune tâche en retard.');
+  html+=col('Propositions sans réponse',props.length,props.slice(0,5).map(function(o){ var f=fundByCode(o.fundCode); return row('data-open-opp="'+o._id+'"',esc(o.contactName||''),(f?esc(f.nom.replace(/^FCP SOAGA /,''))+' · ':'')+'envoyée il y a '+daysIn(o.proposalSentAt)+' j — relance J+3 / J+7'); }).join(''),'Aucune proposition en attente depuis 3 jours.');
+  html+=col('Comptes rendus à saisir',crs.length,crs.slice(0,5).map(function(r){ var c=byId(S.contacts,r.contactId); return row('data-open-rdv="'+r._id+'"',esc(c?c.name:''),'RDV du '+fmtDateTime(r.start)); }).join(''),'Tous les comptes rendus sont saisis.');
+  return html+'</div></div>';
+}
+/* Entonnoir de conversion : volume ayant atteint chaque étape, taux de passage, durée moyenne par étape */
+function pConversion(list,title){
+  var path=['nouveau','a_qualifier','qualifie','rdv_planifie','rdv_realise','proposition','souscription','client'];
+  var reach=path.map(function(){return 0;}), dur={}, durN={};
+  list.forEach(function(c){
+    var seen=[c.stage].concat((c.stageHistory||[]).map(function(h){return LEGACY_STAGES[h.stage]||h.stage;})), max=-1;
+    seen.forEach(function(st){ var i=path.indexOf(st); if(i>max) max=i; });
+    for(var i=0;i<=max;i++) reach[i]++;
+    (c.stageHistory||[]).forEach(function(h){ var st=LEGACY_STAGES[h.stage]||h.stage; if(!h.from||!h.to) return; dur[st]=(dur[st]||0)+(new Date(h.to)-new Date(h.from))/86400000; durN[st]=(durN[st]||0)+1; });
+  });
+  var top=Math.max(1,reach[0]);
+  var html='<div class="card panel rise" style="--i:'+(DB.i++)+'"><h3>'+title+' <span class="mini">'+list.length+' fiche'+(list.length>1?'s':'')+'</span></h3>';
+  html+='<div class="funnel2">'+path.map(function(st,i){
+    var rate=i?(reach[i-1]?Math.round(reach[i]/reach[i-1]*100):0):null, d=durN[st]?Math.round(dur[st]/durN[st]*10)/10:null;
+    return '<div class="funnel-row f2"><div class="lbl">'+STAGE_MAP[st].label+'</div><div class="track"><div class="fill'+(i>=5?' accent':'')+'" style="width:'+Math.round(reach[i]/top*100)+'%;--i:'+i+'"></div></div><div class="n">'+reach[i]+'</div>'+
+      '<div class="rate'+(rate!==null&&rate<50?' low':'')+'">'+(rate===null?'':'→ '+rate+' %')+'</div><div class="dur">'+(d===null?'':'~'+String(d).replace('.',',')+' j')+'</div></div>';
+  }).join('')+'</div>';
+  var conv=reach[0]?Math.round(reach[7]/reach[0]*100):0;
+  return html+'<div class="row-sub" style="margin-top:8px">Taux de conversion global lead → client : <b>'+conv+' %</b>. « → x % » : part des fiches passées à l\u2019étape suivante ; « ~ j » : durée moyenne passée dans l\u2019étape.</div></div>';
+}
+function pLossReasons(){
+  var m={};
+  activeContacts().forEach(function(c){ if(c.lostReason) m[c.lostReason]=(m[c.lostReason]||0)+1; });
+  S.opps.forEach(function(o){ if(o.status==='perdue'&&o.lostReason) m[o.lostReason]=(m[o.lostReason]||0)+1; });
+  var rows=Object.keys(m).map(function(k){return {label:k,count:m[k]};}).sort(function(a,b){return b.count-a.count;});
+  return pBars('Motifs de perte <span class="mini">prospects et opportunités perdus</span>', rows, ' terra', 'Aucune perte enregistrée');
+}
+/* Activité commerciale par commercial (30 jours) */
+function pSalesActivity(){
+  var since=Date.now()-30*86400000, by={};
+  function g(id){ var k=id||'__none__'; return by[k]=by[k]||{rdv:0,done:0,noshow:0,props:0,won:0,amount:0,clients:0}; }
+  S.rdvs.forEach(function(r){ if(new Date(r.start).getTime()<since||new Date(r.start).getTime()>Date.now()+30*86400000) return; var x=g(r.ownerId); if(r.status!=='reporte') x.rdv++; if(r.status==='realise') x.done++; if(r.status==='non_honore') x.noshow++; });
+  S.opps.forEach(function(o){ var x=g(o.ownerId); if(o.proposalSentAt && new Date(o.proposalSentAt).getTime()>=since) x.props++; if(o.status==='gagnee' && o.closedAt && new Date(o.closedAt).getTime()>=since){ x.won++; x.amount+=Number(o.amount)||0; } });
+  var keys=Object.keys(by), T={rdv:0,done:0,noshow:0,won:0}; keys.forEach(function(k){ ['rdv','done','noshow','won'].forEach(function(f){ T[f]+=by[k][f]; }); });
+  var html='<div class="card panel rise" style="--i:'+(DB.i++)+'"><h3>Activité commerciale <span class="mini">30 derniers jours</span></h3>';
+  if(!keys.length) return html+emptyState('clock','Aucune activité','Les RDV et propositions apparaîtront ici.')+'</div>';
+  html+='<div class="table-wrap"><table><thead><tr><th>Commercial</th><th>RDV</th><th>Réalisés</th><th>Non honorés</th><th>Propositions</th><th>Gagnées</th><th>Collecte</th></tr></thead><tbody>'+
+    keys.sort(function(a,b){return by[b].amount-by[a].amount;}).map(function(k){ var x=by[k]; return '<tr style="cursor:default"><td>'+(k==='__none__'?'<span class="row-sub">Non assigné</span>':ownerChip(k))+'</td><td class="mono">'+x.rdv+'</td><td class="mono">'+x.done+'</td><td class="mono">'+x.noshow+'</td><td class="mono">'+x.props+'</td><td class="mono">'+x.won+'</td><td class="mono">'+fmtAmount(x.amount)+'</td></tr>'; }).join('')+'</tbody></table></div>';
+  var nsr=T.rdv?Math.round(T.noshow/T.rdv*100):0, tr=T.done?Math.round(T.won/T.done*100):0;
+  return html+'<div class="kpi-mini"><span>RDV non honorés : <b class="'+(nsr>15?'bad':'good')+'">'+nsr+' %</b> <span class="row-sub">(cible < 15 %)</span></span><span>Transformation RDV → souscription : <b class="'+(tr<30?'bad':'good')+'">'+tr+' %</b> <span class="row-sub">(cible > 30 %)</span></span></div></div>';
+}
 function grid(a,b,first){ return '<div class="dash-grid"'+(first?'':' style="margin-top:14px"')+'>'+a+b+'</div>'; }
 
 function viewDashboard(){
@@ -1593,11 +1682,12 @@ function viewDashboard(){
   if(role==='commercial'){
     html+=kLeads(mine,'Mes leads actifs','+'+mine.filter(function(c){ var d=new Date(c.createdAt), n=new Date(); return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear(); }).length+' ce mois-ci');
     html+=kLeadSla(mine,'Mes leads pris en charge à temps');
-    html+=kPipeline(mine,'Mon pipeline');
-    html+=kMyTasks();
+    html+=kOppPipe(oppsOf(id),'Mon pipeline');
+    html+=kCollecte(oppsOf(id),'Ma collecte du mois');
     html+='</div>';
+    html+=pMyDay(id);
     var myTasks=tasksThisWeek().filter(function(t){ return !id || !t.assigneeId || t.assigneeId===id; });
-    html+=grid(pFunnel(mine,'Mon pipeline par étape'), pUnattended(unat,'Mes leads sans suivi'), true);
+    html+=grid(pConversion(mine,'Mon entonnoir de conversion'), pUnattended(unat,'Mes leads sans suivi'), true);
     html+=grid(pTasks(myTasks,'Mes échéances de la semaine'), pFeed(function(a){ return a.actorId===id; },'Mes dernières actions'));
   } else if(role==='service_client'){
     html+=kTickets()+kOverdue()+kResolution()+kCsat()+'</div>';
@@ -1613,8 +1703,10 @@ function viewDashboard(){
     html+=grid(pBars('Consentements par canal', consRows, ' accent', 'Aucun consentement'), pFeed(function(a){ return a.entityType==='campaign'||a.entityType==='import'||a.entityType==='contact'; },'Activité marketing'));
   } else {
     var allC=activeContacts();
-    html+=kLeads(allC,'Leads actifs','+'+newLeadsThisMonth()+' ce mois-ci')+kLeadSla(allC,'Leads pris en charge à temps')+kConversion(allC,'Taux de conversion')+kPipeline(allC,'Valeur du pipeline')+'</div>';
-    html+=grid(pFunnel(allC,'Répartition du pipeline'), pFeed(null,'Activité récente'), true);
+    html+=kLeads(allC,'Leads actifs','+'+newLeadsThisMonth()+' ce mois-ci')+kLeadSla(allC,'Leads pris en charge à temps')+kOppPipe(S.opps,'Pipeline pondéré')+kCollecte(S.opps,'Collecte gagnée du mois')+'</div>';
+    html+=grid(pConversion(allC,'Entonnoir de conversion'), pLossReasons(), true);
+    html+=grid(pSalesActivity(), pFeed(null,'Activité récente'));
+    html+=pMyDay(null).replace('margin-bottom:14px','margin-top:14px');
     html+=grid(pTasks(tasksThisWeek(),'Échéances de la semaine'), pUrgentTickets());
     html+=grid(pCsat(), pBars('Motifs récurrents (tickets)', topCategories(5), ' terra', 'Aucun ticket'));
   }
@@ -2319,19 +2411,19 @@ function viewReports(){
   html+=kpiTile('CSAT moyen', csatR!==null? csatR+' / 5' : '—', 'satisfaction client');
   html+='</div>';
 
-  html+='<div class="card panel"><h3>Prévisions par propriétaire <span class="mini">valeur du pipeline ouvert (du RDV planifié à la souscription)</span></h3>';
+  html+='<div class="card panel"><h3>Prévisions de collecte par commercial <span class="mini">opportunités ouvertes, pondérées par la probabilité (M3.5)</span></h3>';
   var byOwner={};
-  activeContacts().filter(function(c){ return PIPELINE_STAGES.indexOf(c.stage)>=0; }).forEach(function(c){
-    var k=c.ownerId||'__none__';
-    byOwner[k]=byOwner[k]||{count:0,amount:0};
-    byOwner[k].count++; byOwner[k].amount+=Number(c.amount)||0;
+  S.opps.filter(function(o){ return o.status==='ouverte' && (S.reportOwner==='all'||!S.reportOwner||o.ownerId===S.reportOwner); }).forEach(function(o){
+    var k=o.ownerId||'__none__';
+    byOwner[k]=byOwner[k]||{count:0,amount:0,weighted:0};
+    byOwner[k].count++; byOwner[k].amount+=Number(o.amount)||0; byOwner[k].weighted+=oppWeighted(o);
   });
-  var rows=Object.keys(byOwner).map(function(k){return {owner:k,count:byOwner[k].count,amount:byOwner[k].amount};}).sort(function(a,b){return b.amount-a.amount;});
-  if(!rows.length){ html+=emptyState('reports','Aucune opportunité ouverte','Aucun prospect entre le RDV planifié et la souscription.'); }
+  var rows=Object.keys(byOwner).map(function(k){return {owner:k,count:byOwner[k].count,amount:byOwner[k].amount,weighted:byOwner[k].weighted};}).sort(function(a,b){return b.weighted-a.weighted;});
+  if(!rows.length){ html+=emptyState('reports','Aucune opportunité ouverte','Créez des opportunités depuis le module Opportunités.'); }
   else {
-    html+='<div class="table-wrap"><table><thead><tr><th>Propriétaire</th><th>Opportunités</th><th>Valeur</th></tr></thead><tbody>';
+    html+='<div class="table-wrap"><table><thead><tr><th>Commercial</th><th>Opportunités</th><th>Montant visé</th><th>Prévision pondérée</th></tr></thead><tbody>';
     rows.forEach(function(r){
-      html+='<tr style="cursor:default"><td>'+(r.owner==='__none__'?'<span class="row-sub">Non assigné</span>':ownerChip(r.owner))+'</td><td class="mono">'+r.count+'</td><td class="mono">'+fmtAmount(r.amount)+'</td></tr>';
+      html+='<tr style="cursor:default"><td>'+(r.owner==='__none__'?'<span class="row-sub">Non assigné</span>':ownerChip(r.owner))+'</td><td class="mono">'+r.count+'</td><td class="mono">'+fmtAmount(r.amount)+'</td><td class="mono"><b>'+fmtAmount(r.weighted)+'</b></td></tr>';
     });
     html+='</tbody></table></div>';
   }
