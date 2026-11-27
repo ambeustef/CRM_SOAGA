@@ -50,6 +50,22 @@ Précurseur, expert, altruiste, exclusif, constant et fiable. Message : accessib
 
 `logo-icon.png` est le **vrai** pictogramme SOAGA (carré rouge arrondi + silhouette Afrique en blocs blancs), extrait directement des pages « Logotype » et « Supports Web » du Brand Guideline officiel (rendu haute résolution du PDF, fond détouré en transparent). Ce n'est plus une reconstitution approximative : `index.html` et `landing.html` chargent ce fichier via `<img src="logo-icon.png">` partout où le logo apparaît (barre latérale, navigation, pied de page). Ne jamais revenir à un SVG recomposé à la main pour ce pictogramme.
 
+## Logotypes officiels — fichiers
+
+Extraits du Brand Guideline 2026 (rendu 300 dpi du PDF, fond crème détouré en transparent) :
+
+| Fichier | Contenu | Page de la charte | Où il est utilisé |
+|---|---|---|---|
+| `logo-soaga.png` | Pictogramme couleur + « SOAGA » rouge | « Logotype » | Menu latéral du CRM (fond clair), en-tête de la vitrine, écrans de connexion |
+| `logo-soaga-signature.png` | Version standard : pictogramme + « SOAGA » + « Société Ouest Africaine de Gestion d'Actifs » | « Supports Web — Version standard » | Proposition FCP imprimable / PDF, pied de page de la vitrine |
+| `logo-icon.png` | Icône web : pictogramme blanc sur carré rouge | « Supports Web — Version icônes » | Icône d'onglet (favicon) |
+
+Règles : le logotype couleur ne se pose **jamais directement sur le bleu marine** (les blocs marine disparaissent) — sur fond sombre, il est placé sur une carte ou une pastille crème `#FFF8ED`, ou remplacé par l'icône blanche sur carré rouge. Ne jamais recolorer ni recomposer le logotype.
+
+## Couleurs d'état (CRM)
+
+Cahier des charges §7.5 : vert = réalisé / dans les délais, orange = à risque, **rouge vif distinct du rouge SOAGA** = en retard. Le CRM utilise la nuance `#CC0000` de la palette monochrome (camaïeu du Crimson red) pour « en retard / critique », afin de ne pas la confondre avec le rouge de marque `#990000` réservé aux actions principales et à la page active.
+
 ## Où c'est appliqué dans ce repo
 
 `index.html` (le CRM) utilise ces valeurs comme tokens CSS (`--accent`, `--navy`, etc. dans `:root`) — modifier la palette ou les polices se fait à cet endroit uniquement, jamais en dur dans les composants.

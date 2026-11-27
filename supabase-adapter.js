@@ -77,7 +77,7 @@
   if(authOnly) return;
 
   /* ---------------- écran de connexion de l'application ---------------- */
-  var LOGO = 'logo-icon.png';
+  var LOGO = 'logo-soaga.png'; /* logotype officiel (Brand Guideline 2026) */
   function el(html){ var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
   function showLogin(){
     return new Promise(function(resolve){
@@ -104,7 +104,7 @@
       var wrap = el('<div id="sb-login" role="dialog" aria-modal="true" aria-labelledby="sb-title">' +
         '<div class="pill" style="width:420px;top:8%;right:-180px"></div><div class="pill" style="width:300px;top:30%;left:-140px"></div>' +
         '<div class="pill" style="width:520px;bottom:12%;right:-260px"></div><div class="pill" style="width:200px;bottom:4%;left:40px"></div>' +
-        '<div class="card"><div class="brand"><img src="' + LOGO + '" width="28" height="28" alt="SOAGA" style="border-radius:7px"> SOAGA CRM</div>' +
+        '<div class="card"><div class="brand"><img src="' + LOGO + '" alt="SOAGA" style="height:30px;width:auto"> <span style="font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#fff;background:#990000;padding:3px 8px;border-radius:99px">CRM</span></div>' +
         '<h2 id="sb-title"></h2><p class="sub" id="sb-sub"></p>' +
         '<form id="sb-form" novalidate><p class="msg" id="sb-msg" hidden></p>' +
         '<div id="sb-name-row"><label for="sb-name">Nom complet</label><input id="sb-name" autocomplete="name" placeholder="Prénom Nom"></div>' +

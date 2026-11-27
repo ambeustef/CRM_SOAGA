@@ -1,4 +1,5 @@
 <meta charset="utf-8">
+<link rel="icon" type="image/png" href="logo-icon.png">
 <title>SOAGA CRM</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,7 +16,7 @@
   --terracotta:#C87B63; --gold:#FCC97D;
   --success:#1B7A3D; --success-soft:#E6F4EA;
   --warning:#B2650A; --warning-soft:#FEEACD;
-  --critical:#7A0000; --critical-soft:#F5D9D6;
+  --critical:#CC0000; --critical-soft:#FCE3E3; /* rouge vif (nuance #CC0000 de la charte), distinct du rouge SOAGA #990000 — cahier §7.5 */
   --focus:#355097;
   --shadow:0 1px 2px rgba(17,26,49,.06),0 8px 24px -12px rgba(17,26,49,.18);
   --shadow-lg:0 20px 50px -20px rgba(17,26,49,.35);
@@ -70,28 +71,56 @@ a{color:inherit}
 #app{display:flex;height:100%;width:100%}
 
 #sidebar{
-  width:228px;flex:none;background:linear-gradient(180deg,var(--navy),var(--navy-2));
-  color:var(--on-navy);display:flex;flex-direction:column;
+  width:228px;flex:none;background:var(--surface);border-right:1px solid var(--border);
+  color:var(--text);display:flex;flex-direction:column;
   padding-left:env(safe-area-inset-left,0px);
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
   transition:transform .22s ease;z-index:55;
 }
-#sidebar .brand{display:flex;align-items:center;gap:10px;padding:18px 18px 14px;flex:none}
+#sidebar .brand{display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:16px 14px 12px;flex:none}
+/* Logotype officiel (Brand Guideline 2026, p. « Logotype ») : couleurs d'origine sur fond crème, jamais sur le marine */
+#sidebar .brand-card{padding:4px 6px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #sidebar .brand-card{background:#FFF8ED;border-radius:12px;padding:10px 12px}}
+:root[data-theme="dark"] #sidebar .brand-card{background:#FFF8ED;border-radius:12px;padding:10px 12px}
+#sidebar .brand-logo{display:block;width:100%;max-width:170px;height:auto;margin:0 auto}
+#sidebar .brand .sub{text-align:center}
 #sidebar .brand svg{flex:none}
 #sidebar .brand .name{font-weight:700;font-size:15.5px;letter-spacing:.02em;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
-#sidebar .brand .sub{font-size:10.5px;color:var(--on-navy-muted);letter-spacing:.08em;text-transform:uppercase;margin-top:1px}
+#sidebar .brand .sub{font-size:10.5px;color:var(--text-faint);letter-spacing:.08em;text-transform:uppercase;margin-top:1px}
 #sidebar nav{flex:1;overflow-y:auto;padding:6px 10px 10px}
-#sidebar .navgroup-label{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--on-navy-muted);padding:14px 10px 6px}
-.navitem{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:var(--radius-sm);color:var(--on-navy-muted);text-decoration:none;font-weight:600;font-size:13.5px;margin-bottom:2px;border:1px solid transparent;position:relative;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+#sidebar .navgroup-label{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-faint);padding:14px 10px 6px}
+.navitem{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:var(--radius-sm);color:var(--text-muted);text-decoration:none;font-weight:600;font-size:13.5px;margin-bottom:2px;border:1px solid transparent;position:relative;z-index:1;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;transition:color .2s,background-color .2s}
+.navitem .ico{display:flex;flex:none;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
 .navitem svg{flex:none;opacity:.9}
-.navitem:hover{background:rgba(255,255,255,.06);color:var(--on-navy)}
-.navitem.active{background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow)}
+.navitem .lbl{transition:transform .25s ease}
+.navitem::before{content:"";position:absolute;left:-10px;top:50%;width:3px;height:0;border-radius:0 3px 3px 0;background:var(--accent);transform:translateY(-50%);transition:height .22s ease}
+.navitem:hover{background:var(--accent-soft);color:var(--navy)}
+.navitem:hover .ico{transform:scale(1.15) rotate(-6deg)}
+.navitem:hover .lbl{transform:translateX(3px)}
+.navitem:hover::before{height:60%}
+.navitem:active .ico{transform:scale(.9)}
+.navitem.active{color:var(--on-accent)}
+.navitem.active:hover{background:transparent}
+.navitem.active::before{height:0}
 .navitem.active svg{opacity:1}
-.navitem .count{margin-left:auto;font-size:11px;background:rgba(255,255,255,.14);padding:1px 7px;border-radius:99px;font-family:"Roboto Mono",monospace}
-.navitem.active .count{background:rgba(255,255,255,.28)}
-#sidebar .foot{padding:12px 16px;border-top:1px solid rgba(255,255,255,.08);flex:none}
-#sidebar .foot .hint{font-size:11px;color:var(--on-navy-muted);line-height:1.5}
+#navlist{position:relative}
+.nav-ind{position:absolute;left:10px;right:10px;top:0;height:38px;border-radius:var(--radius-sm);background:var(--accent);box-shadow:0 6px 18px -6px rgba(153,0,0,.6);z-index:0;pointer-events:none;
+  transition:transform .38s cubic-bezier(.34,1.3,.64,1),height .3s ease}
+.nav-ind.still{transition:none}
+.navitem .count{margin-left:auto;font-size:11px;background:var(--surface-2);color:var(--text-muted);padding:1px 7px;border-radius:99px;font-family:"Roboto Mono",monospace;position:relative}
+.navitem.active .count{background:rgba(255,255,255,.28);color:var(--on-accent)}
+.navitem .count.alert{background:var(--critical);color:#fff;font-weight:700}
+.navitem.active .count.alert{background:#fff;color:var(--critical)}
+.navitem .count.alert::after{content:"";position:absolute;inset:-1px;border-radius:99px;border:2px solid var(--critical);animation:navPulse 1.8s ease-out infinite}
+.navitem .count.bump{animation:navBump .45s cubic-bezier(.34,1.56,.64,1)}
+.navitem.enter{animation:navIn .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--k) * 40ms)}
+@keyframes navPulse{0%{opacity:.9;transform:scale(1)}80%,100%{opacity:0;transform:scale(1.7)}}
+@keyframes navBump{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes navIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.nav-ind,.navitem,.navitem .ico,.navitem .lbl,.navitem::before{transition:none!important}.navitem.enter,.navitem .count.bump,.navitem .count.alert::after{animation:none!important}}
+#sidebar .foot{padding:12px 16px;border-top:1px solid var(--border);flex:none}
+#sidebar .foot .hint{font-size:11px;color:var(--text-faint);line-height:1.5}
 
 #scrim{position:fixed;inset:0;background:rgba(10,15,30,.5);z-index:35;display:none}
 #scrim.show{display:block}
@@ -147,24 +176,28 @@ a{color:inherit}
 .dash-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
 
 /* ---- tableau de bord : bandeau d'accueil, KPI visuels, animations ---- */
-.dash-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:16px;padding:24px 26px;margin-bottom:16px;color:var(--on-navy);background:linear-gradient(120deg,var(--navy) 0%,var(--navy-2) 70%,color-mix(in srgb,var(--accent) 45%,var(--navy-2)) 130%);box-shadow:var(--shadow-lg)}
+/* Bandeau d'accueil clair : fond crème de la charte, liseré rouge SOAGA, motif de pilules (page « Motifs et patterns ») */
+.dash-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:16px;padding:24px 26px 24px 30px;margin-bottom:16px;color:var(--text);
+  background:linear-gradient(110deg,var(--surface) 0%,var(--surface) 52%,var(--bg) 100%);border:1px solid var(--border);box-shadow:var(--shadow)}
+.dash-hero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--accent)}
 .dash-hero .pills{position:absolute;inset:0;z-index:-1;pointer-events:none}
-.dash-hero .pill{position:absolute;height:34px;border-radius:99px;background:rgba(255,255,255,.07);animation:heroPillIn 1.4s cubic-bezier(.2,.7,.2,1) both,heroSway 9s ease-in-out 1.4s infinite}
-.dash-hero .pill.a{background:color-mix(in srgb,var(--accent) 70%,transparent)}
-.dash-hero .pill.g{background:color-mix(in srgb,var(--gold) 55%,transparent)}
+.dash-hero .pill{position:absolute;height:34px;border-radius:99px;background:color-mix(in srgb,var(--terracotta) 22%,transparent);animation:heroPillIn 1.4s cubic-bezier(.2,.7,.2,1) both,heroSway 9s ease-in-out 1.4s infinite}
+.dash-hero .pill.a{background:var(--accent)}
+.dash-hero .pill.g{background:var(--gold)}
+.dash-hero .pill.n{background:var(--navy)}
 @media (max-width:640px){.dash-hero{padding:20px 18px}.dash-hero .pill{opacity:.45}.dash-hero .pill.a,.dash-hero .pill.g{display:none}}
-.dash-hero .date{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--on-navy-muted);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.dash-hero h2{font-size:clamp(20px,2.4vw,26px);margin:8px 0 6px;color:var(--on-navy)}
-.dash-hero p{color:var(--on-navy-muted);font-size:13.5px;max-width:560px;line-height:1.55}
-.dash-hero p b{color:var(--on-navy)}
+.dash-hero .date{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-faint);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dash-hero h2{font-size:clamp(20px,2.4vw,26px);margin:8px 0 6px;color:var(--navy)}
+.dash-hero p{color:var(--text-muted);font-size:13.5px;max-width:560px;line-height:1.55}
+.dash-hero p b{color:var(--text)}
 .dash-hero .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .dash-hero .actions .btn{border-radius:99px;text-decoration:none}
-.dash-hero .btn-glass{background:rgba(255,255,255,.1);color:var(--on-navy);border:1px solid rgba(255,255,255,.18)}
-.dash-hero .btn-glass:hover{background:rgba(255,255,255,.18)}
+.dash-hero .btn-glass{background:var(--surface);color:var(--navy);border:1px solid var(--border-strong)}
+.dash-hero .btn-glass:hover{border-color:var(--accent);color:var(--accent)}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--success)}
 .live i{width:7px;height:7px;border-radius:99px;background:currentColor;animation:livePulse 1.8s ease-out infinite}
-.dash-hero .live{color:#6EE7A8}
-.role-tag{display:inline-block;padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.12);color:var(--on-navy);letter-spacing:.06em}
+.dash-hero .live{color:var(--success)}
+.role-tag{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent-ink);letter-spacing:.06em}
 .kpi-grid.v2{grid-template-columns:repeat(4,1fr)}
 @media (max-width:1100px){.kpi-grid.v2{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:520px){.kpi-grid.v2{grid-template-columns:1fr}}
@@ -396,8 +429,8 @@ td.overdue{color:var(--critical);font-weight:600}
 .dropzone{border:1.5px dashed var(--border-strong);border-radius:10px;padding:18px;text-align:center;background:var(--surface-2);font-size:13px;color:var(--text-muted)}
 .dropzone.over{border-color:var(--accent);background:var(--accent-soft)}
 .dropzone input{display:none}
-.hero-alert{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:7px 12px;border-radius:99px;background:rgba(255,156,149,.16);border:1px solid rgba(255,156,149,.45);color:#FFD2CE;font-size:12.5px;font-weight:600}
-.hero-alert:hover{background:rgba(255,156,149,.26)}
+.hero-alert{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:7px 12px;border-radius:99px;background:var(--critical-soft);border:1px solid color-mix(in srgb,var(--critical) 40%,transparent);color:var(--critical);font-size:12.5px;font-weight:600}
+.hero-alert:hover{background:color-mix(in srgb,var(--critical) 16%,var(--surface))}
 .section-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-faint);margin:16px 0 9px}
 .section-title:first-child{margin-top:0}
 .sep{height:1px;background:var(--border);margin:14px 0}
@@ -458,8 +491,8 @@ td.overdue{color:var(--critical);font-weight:600}
 <div id="app">
   <aside id="sidebar">
     <div class="brand">
-      <img src="logo-icon.png" width="30" height="30" alt="SOAGA" style="flex:none;border-radius:7px">
-      <div><div class="name">SOAGA</div><div class="sub">CRM &middot; Prototype</div></div>
+      <div class="brand-card"><img src="logo-soaga.png" alt="SOAGA" class="brand-logo"></div>
+      <div class="sub">CRM &amp; Pilotage &middot; Prototype</div>
     </div>
     <nav id="navlist"></nav>
     <div class="foot"><div class="hint">Prototype de travail &mdash; données partagées en direct avec toute personne ayant le lien.</div></div>
@@ -1305,8 +1338,15 @@ function writeCheck(){
 }
 
 /* ===================== sidebar / topbar ===================== */
+/* Menu animé : indicateur qui glisse vers la page active, compteurs qui rebondissent quand ils changent
+   et qui pulsent quand ils signalent une alerte, apparition en cascade au premier affichage. */
+var NAVFX={top:null, h:null, counts:{}, first:true};
 function renderNav(){
-  var html='';
+  var html='', alerts={};
+  alerts.leads=unattendedLeads().length; alerts.rdv=rdvMissingReports().length;
+  alerts.opportunities=S.opps.filter(function(o){return o.status==='ouverte' && oppAlerts(o).length;}).length;
+  alerts.tickets=overdueTicketsCount(); alerts.activities=S.tasks.filter(isTaskLate).length;
+  var k=0;
   NAV.filter(function(n){ return canAccess(n.id); }).forEach(function(n){
     var count = n.id==='rdv' ? rdvMissingReports().length
       : n.id==='opportunities' ? S.opps.filter(function(o){return o.status==='ouverte' && oppAlerts(o).length;}).length
@@ -1314,9 +1354,24 @@ function renderNav(){
       : n.id==='activities' ? S.tasks.filter(function(t){return t.status!=='fait';}).length
       : n.id==='tickets' ? openTicketsCount()
       : null;
-    html += '<a href="#'+n.id+'" class="navitem'+(S.route===n.id?' active':'')+'" data-nav="'+n.id+'">'+icon(n.icon,16)+'<span>'+n.label+'</span>'+(n.count!=null?'':'')+(count!=null?'<span class="count">'+count+'</span>':'')+'</a>';
+    var prev=NAVFX.counts[n.id], bump=prev!==undefined && count!=null && prev!==count; NAVFX.counts[n.id]=count;
+    var al=alerts[n.id]||0;
+    html += '<a href="#'+n.id+'" class="navitem'+(S.route===n.id?' active':'')+(NAVFX.first?' enter':'')+'" style="--k:'+(k++)+'" data-nav="'+n.id+'"'+(al?' title="'+al+' à traiter"':'')+'>'+
+      '<span class="ico">'+icon(n.icon,16)+'</span><span class="lbl">'+n.label+'</span>'+
+      (count!=null?'<span class="count'+(al?' alert':'')+(bump?' bump':'')+'">'+count+'</span>':'')+'</a>';
   });
-  document.getElementById('navlist').innerHTML=html;
+  var nav=document.getElementById('navlist'), ind=nav.querySelector('.nav-ind'), box=nav.querySelector('.nav-items');
+  /* l'indicateur reste en place d'un rendu à l'autre : sa transition n'est pas interrompue */
+  if(!ind){ nav.innerHTML='<span class="nav-ind still" aria-hidden="true"></span><div class="nav-items"></div>'; ind=nav.firstChild; box=nav.lastChild; }
+  box.innerHTML=html;
+  NAVFX.first=false;
+  var act=box.querySelector('.navitem.active');
+  if(!act){ ind.style.opacity='0'; return; }
+  ind.style.opacity='1';
+  var top=act.offsetTop, h=act.offsetHeight;
+  if(NAVFX.top===null){ ind.style.transform='translateY('+top+'px)'; ind.style.height=h+'px'; void ind.offsetWidth; ind.classList.remove('still'); }
+  else if(NAVFX.top!==top || NAVFX.h!==h){ ind.style.transform='translateY('+top+'px)'; ind.style.height=h+'px'; }
+  NAVFX.top=top; NAVFX.h=h;
 }
 
 function topbarConfig(route){
@@ -1666,7 +1721,7 @@ function viewDashboard(){
       '<a href="#pipeline" class="btn btn-glass" data-nav="pipeline">'+icon('pipeline',14)+' Mon pipeline</a>'+
       '<button type="button" class="btn btn-glass" data-dash-action="task">'+icon('activities',14)+' Planifier une activité</button>';
   } else if(role==='service_client'){
-    summary='File du service client : <b>'+openT+' ticket'+(openT>1?'s':'')+' ouvert'+(openT>1?'s':'')+'</b>'+(overdue?' dont <b style="color:#FF9C95">'+overdue+' hors délai</b>':', tous dans les délais')+'.';
+    summary='File du service client : <b>'+openT+' ticket'+(openT>1?'s':'')+' ouvert'+(openT>1?'s':'')+'</b>'+(overdue?' dont <b style="color:var(--critical)">'+overdue+' hors délai</b>':', tous dans les délais')+'.';
     actions='<button type="button" class="btn btn-accent" data-dash-action="ticket">'+icon('tickets',14)+' Nouveau ticket</button>'+
       '<a href="#tickets" class="btn btn-glass" data-nav="tickets">'+icon('tickets',14)+' Tous les tickets</a>'+
       '<a href="#kb" class="btn btn-glass" data-nav="kb">'+icon('book',14)+' Base de connaissances</a>';
@@ -1677,7 +1732,7 @@ function viewDashboard(){
       '<button type="button" class="btn btn-glass" data-import-leads>'+icon('leads',14)+' Importer des leads</button>'+
       '<a href="#reports" class="btn btn-glass" data-nav="reports">'+icon('reports',14)+' Rapports</a>';
   } else {
-    summary='Vue d\'ensemble : <b>'+leadsN+' lead'+(leadsN>1?'s':'')+'</b> à suivre, <b>'+weekN+' échéance'+(weekN>1?'s':'')+'</b> cette semaine et <b>'+openT+' ticket'+(openT>1?'s':'')+' ouvert'+(openT>1?'s':'')+'</b>'+(overdue?' dont <b style="color:#FF9C95">'+overdue+' hors délai</b>':'')+'.';
+    summary='Vue d\'ensemble : <b>'+leadsN+' lead'+(leadsN>1?'s':'')+'</b> à suivre, <b>'+weekN+' échéance'+(weekN>1?'s':'')+'</b> cette semaine et <b>'+openT+' ticket'+(openT>1?'s':'')+' ouvert'+(openT>1?'s':'')+'</b>'+(overdue?' dont <b style="color:var(--critical)">'+overdue+' hors délai</b>':'')+'.';
     actions='<button type="button" class="btn btn-accent" data-dash-action="lead">'+icon('leads',14)+' Nouveau lead</button>'+
       '<a href="#pipeline" class="btn btn-glass" data-nav="pipeline">'+icon('pipeline',14)+' Voir le pipeline</a>'+
       '<a href="#reports" class="btn btn-glass" data-nav="reports">'+icon('reports',14)+' Rapports</a>';
@@ -1687,9 +1742,10 @@ function viewDashboard(){
   html+='<div class="pills" aria-hidden="true">'+
     '<span class="pill" style="width:260px;top:14px;right:-60px;animation-delay:.05s,1.45s"></span>'+
     '<span class="pill a" style="width:110px;top:62px;right:150px;animation-delay:.2s,1.6s"></span>'+
-    '<span class="pill" style="width:220px;top:62px;right:-90px;animation-delay:.15s,1.55s"></span>'+
+    '<span class="pill n" style="width:220px;top:62px;right:-90px;animation-delay:.15s,1.55s"></span>'+
     '<span class="pill g" style="width:70px;top:110px;right:60px;animation-delay:.3s,1.7s"></span>'+
     '<span class="pill" style="width:300px;top:110px;right:-210px;animation-delay:.25s,1.65s"></span>'+
+    '<span class="pill a" style="width:34px;top:158px;right:250px;animation-delay:.4s,1.8s"></span>'+
     '<span class="pill" style="width:180px;top:158px;right:20px;animation-delay:.35s,1.75s"></span></div>';
   html+='<div class="date">'+esc(today)+' <span class="role-tag">Espace '+ROLES[S.myRole]+'</span> <span class="live"><i></i> Données en direct</span></div>';
   html+='<h2>Bonjour'+(nm?' '+esc(nm):'')+'</h2><p>'+summary+'</p>';
@@ -2490,16 +2546,16 @@ function printProposal(o,d){
   if(!c||!f){ toast('Choisissez le prospect et le FCP.'); return; }
   var w=window.open('','_blank');
   if(!w){ toast('Fenêtre bloquée par le navigateur : autorisez les fenêtres pour imprimer la proposition.'); return; }
-  var logo=new URL('logo-icon.png',location.href).href, who=profileName(o&&o.ownerId)||(S.me&&S.me.name)||'Votre conseiller SOAGA';
+  var logo=new URL('logo-soaga-signature.png',location.href).href, who=profileName(o&&o.ownerId)||(S.me&&S.me.name)||'Votre conseiller SOAGA';
   var row=function(k,v){ return '<tr><th>'+k+'</th><td>'+v+'</td></tr>'; };
   w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Proposition FCP — '+esc(contactDisplayName(c))+'</title><style>'+
     'body{font-family:Inter,Arial,sans-serif;color:#111A31;margin:0;padding:36px 48px;font-size:13px;line-height:1.5}'+
-    'header{display:flex;align-items:center;gap:14px;border-bottom:4px solid #990000;padding-bottom:14px;margin-bottom:24px}header img{width:44px;height:44px}'+
+    'header{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:4px solid #990000;padding-bottom:14px;margin-bottom:24px}header img{height:64px;width:auto}'+
     'header .t{font-weight:700;font-size:20px;color:#990000}header .s{font-size:12px;color:#4A5366}'+
     'h2{font-size:15px;color:#990000;margin:22px 0 8px}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #E5DCCD;vertical-align:top}th{width:38%;color:#4A5366;font-weight:600}'+
     '.box{background:#F7E3E0;border-left:4px solid #990000;padding:10px 14px;margin:16px 0}.small{font-size:11px;color:#4A5366}footer{margin-top:34px;font-size:11px;color:#4A5366;border-top:1px solid #E5DCCD;padding-top:10px}'+
     '@media print{body{padding:18mm}}</style></head><body>'+
-    '<header><img src="'+logo+'" alt=""><div><div class="t">Proposition d\u2019investissement</div><div class="s">SOAGA — Société Ouest Africaine de Gestion d\u2019Actifs · '+new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'})+'</div></div></header>'+
+    '<header><img src="'+logo+'" alt="SOAGA — Société Ouest Africaine de Gestion d\u2019Actifs"><div style="text-align:right"><div class="t">Proposition d\u2019investissement</div><div class="s">'+new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'})+'</div></div></header>'+
     '<p>'+esc(contactDisplayName(c))+(c.company?'<br>'+esc(c.company):'')+'</p>'+
     '<p>Suite à notre échange, nous avons le plaisir de vous proposer le placement suivant, choisi selon vos objectifs'+(c.savingsGoal?' (« '+esc(c.savingsGoal.toLowerCase())+' »)':'')+' et votre profil d\u2019investisseur'+(c.riskProfile?' <b>'+esc(c.riskProfile.toLowerCase())+'</b>':'')+'.</p>'+
     '<h2>Votre placement</h2><table>'+row('Fonds proposé','<b>'+esc(f.nom)+'</b> ('+esc(f.categorie)+')')+row('Montant envisagé','<b>'+fmtAmount(d.amount)+'</b>')+row('Horizon de placement',esc(d.horizon||((f.horizon||'')+' ans minimum')))+'</table>'+

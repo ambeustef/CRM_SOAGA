@@ -1,4 +1,5 @@
 <meta charset="utf-8">
+<link rel="icon" type="image/png" href="logo-icon.png">
 <title>CRM SOAGA</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,7 +63,10 @@ header.site{position:sticky;top:env(safe-area-inset-top,0px);z-index:40;backgrou
 .navrow .brandmark{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
 .navrow .brandmark svg{flex:none}
 .navrow .brandmark .word{font:900 19px var(--display);color:var(--text);letter-spacing:-.01em}
-.navrow .crmtag{font:700 10.5px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--on-accent);background:var(--accent);padding:3px 8px;border-radius:99px}
+.lockup{display:block;width:auto;flex:none}
+/* Logotype officiel en couleurs d'origine : en mode sombre il reste posé sur une pastille crème (le marine ne doit pas disparaître) */
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .lockup{background:#FFF8ED;padding:5px 8px;border-radius:8px;box-sizing:content-box} }
+.footrow .crmtag,.login-brand .crmtag,.navrow .crmtag{font:700 10.5px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--on-accent);background:var(--accent);padding:3px 8px;border-radius:99px}
 .navlinks{display:flex;gap:26px;margin-left:28px;flex:1;min-width:0}
 .navlinks a{font:600 14px var(--body);color:var(--text-muted);text-decoration:none;white-space:nowrap}
 .navlinks a:hover{color:var(--text)}
@@ -361,8 +365,7 @@ main{overflow-x:clip}
 <header class="site">
   <div class="wrap navrow">
     <a class="brandmark" href="#top">
-      <img src="logo-icon.png" width="26" height="26" alt="SOAGA" style="flex:none;border-radius:6px">
-      <span class="word">SOAGA</span>
+      <img src="logo-soaga.png" alt="SOAGA" class="lockup" style="height:30px">
       <span class="crmtag">CRM</span>
     </a>
     <nav class="navlinks">
@@ -663,8 +666,8 @@ main{overflow-x:clip}
 <footer>
   <div class="wrap footrow">
     <div class="brandmark">
-      <img src="logo-icon.png" width="20" height="20" alt="SOAGA" style="flex:none;border-radius:5px">
-      <span class="word">SOAGA CRM</span>
+      <img src="logo-soaga-signature.png" alt="SOAGA — Société Ouest Africaine de Gestion d’Actifs" class="lockup" style="height:44px">
+      <span class="crmtag">CRM</span>
     </div>
     <p class="footnote">Prototype interne à usage de l'équipe SOAGA — document confidentiel, non destiné à un usage en production tel quel.</p>
     <div class="footlinks">
@@ -749,8 +752,8 @@ main{overflow-x:clip}
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
     </button>
     <div class="login-brand">
-      <img src="logo-icon.png" width="28" height="28" alt="SOAGA" style="flex:none;border-radius:7px">
-      <span class="word">SOAGA CRM</span>
+      <img src="logo-soaga.png" alt="SOAGA" class="lockup" style="height:28px">
+      <span class="crmtag">CRM</span>
     </div>
     <h2 id="login-title">Connexion à votre espace</h2>
     <p class="login-sub">Accédez à vos leads, votre pipeline et vos tickets, partagés avec toute l'équipe.</p>
