@@ -294,6 +294,10 @@ tbody tr:hover{background:var(--surface-2)}
 .stage-hist{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}
 .stage-hist li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--border)}
 .stage-hist li span:last-child{color:var(--text-faint);white-space:nowrap}
+.qbadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;font-size:10.5px;letter-spacing:0;text-transform:none;background:var(--accent-soft);color:var(--accent-ink)}
+.qbadge.ok{background:#E3F1E6;color:#1E6B34}
+.imp-unk{color:var(--terracotta);font-style:italic}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .kcard .meta{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .kcard .amt{font-family:"Roboto Mono",monospace;font-size:11.5px;color:var(--text-muted);font-weight:600}
 
@@ -459,11 +463,26 @@ var LEGACY_STAGES = {prospect:'rdv_planifie', opportunite:'proposition'};
 /* Étapes « en cours » dont le montant compte dans la valeur du pipeline */
 var PIPELINE_STAGES = ['rdv_planifie','rdv_realise','proposition','souscription'];
 var LOST_REASONS = ['Rendement jugé insuffisant','Besoin de liquidité','Injoignable','Offre concurrente','Délai / pas le bon moment','Montant insuffisant','Autre'];
+function campaignDatalist(){ return '<datalist id="dl-campaigns">'+((S.campaigns||[]).map(function(k){return '<option value="'+esc(k.name||'')+'">';}).join(''))+'</datalist>'; }
 function stageSince(c){ return c.stageSince || c.createdAt || null; }
 function daysIn(iso){ if(!iso) return null; var d=(Date.now()-new Date(iso).getTime())/86400000; return isNaN(d)?null:Math.max(0,Math.floor(d)); }
 function fmtDays(n){ if(n===null) return '—'; if(n===0) return 'aujourd\u2019hui'; return n+' j'; }
 var STAGE_MAP = {}; STAGES.forEach(function(s){STAGE_MAP[s.id]=s;});
 var LEAD_STAGES = ['nouveau','a_qualifier','qualifie'];
+/* Fiche lead (cahier des charges M1.2, M1.3, M1.7) */
+var CIVILITES = ['M.','Mme'];
+var LEAD_TYPES = {particulier:'Particulier', entreprise:'Entreprise (épargne salariale)', institutionnel:'Institutionnel', diaspora:'Diaspora'};
+var CHANNELS = ['Formulaire du site','Simulateur','Application mobile','WhatsApp','Facebook / Instagram','LinkedIn','Téléphone','Agence','Événement','Apporteur d\u2019affaires','Import Excel','Saisie manuelle'];
+var QUALIF_FIELDS = [
+  {id:'savingsGoal', label:'Objectif d\u2019épargne', options:['Préparer la retraite','Épargne de précaution','Financer un projet (immobilier, études…)','Faire fructifier un capital','Placer la trésorerie de l\u2019entreprise','Épargne salariale','Autre']},
+  {id:'horizon', label:'Horizon de placement', options:['Moins d\u20191 an','1 à 3 ans','3 à 5 ans','Plus de 5 ans']},
+  {id:'plannedAmount', label:'Montant envisagé', type:'amount'},
+  {id:'riskProfile', label:'Tolérance au risque', options:['Prudent','Équilibré','Dynamique']},
+  {id:'incomeBracket', label:'Revenus mensuels (tranche)', options:['Moins de 300 000 FCFA','300 000 à 1 000 000 FCFA','1 000 000 à 3 000 000 FCFA','Plus de 3 000 000 FCFA','Non communiqué']},
+  {id:'contactPref', label:'Préférence de contact', options:['Téléphone','WhatsApp','E-mail','Rendez-vous en agence','Visio']}
+];
+function qualifMissing(c){ return QUALIF_FIELDS.filter(function(f){ var v=c[f.id]; return f.type==='amount' ? !(Number(v)>0) : !v; }); }
+function contactDisplayName(c){ return (c.civility?c.civility+' ':'')+(c.name||''); }
 var SOURCES = ['Site web','Référence client','Réseaux sociaux','Salon / événement','Campagne marketing','Appel entrant','WhatsApp','Partenaire','Autre'];
 var TASK_TYPES = {tache:'Tâche',rdv:'Rendez-vous',relance:'Relance',appel:'Appel'};
 var INTERACTION_TYPES = {email:'E-mail',appel:'Appel',rdv:'Rendez-vous',whatsapp:'WhatsApp',sms:'SMS',reunion:'Réunion',note:'Note'};
@@ -478,7 +497,9 @@ var PARTICIPLE = {
   update:{f:'modifiée',m:'modifié'},
   delete:{f:'supprimée',m:'supprimé'}
 };
-var CONTACT_FIELD_LABELS = {stage:'Étape', score:'Score', amount:'Montant', probability:'Probabilité', notes:'Notes', ownerId:'Propriétaire'};
+var CONTACT_FIELD_LABELS = {stage:'Étape', score:'Score', amount:'Montant', probability:'Probabilité', notes:'Notes', ownerId:'Propriétaire',
+  civility:'Civilité', leadType:'Type de lead', channel:'Canal', campaign:'Campagne', savingsGoal:'Objectif d\u2019épargne', horizon:'Horizon',
+  plannedAmount:'Montant envisagé', riskProfile:'Tolérance au risque', incomeBracket:'Revenus (tranche)', contactPref:'Préférence de contact'};
 var ROLES = {commercial:'Commercial', service_client:'Service client', marketing:'Marketing', direction:'Direction', admin:'Administrateur'};
 // Modules visibles par rôle ; Direction et Administrateur voient tout
 var ROLE_ACCESS = {
@@ -616,7 +637,8 @@ function logAudit(entityType,entityId,label,action,changes){
 }
 function formatContactFieldValue(field,value){
   if(field==='stage') return value && STAGE_MAP[value] ? STAGE_MAP[value].label : '—';
-  if(field==='amount') return fmtAmount(value||0);
+  if(field==='amount'||field==='plannedAmount') return fmtAmount(value||0);
+  if(field==='leadType') return value && LEAD_TYPES[value] ? LEAD_TYPES[value] : '—';
   if(field==='probability') return (value||0)+'%';
   if(field==='score') return String(value==null?0:value);
   if(field==='ownerId') return value ? (profileName(value)||'un membre') : 'Non assigné';
@@ -628,7 +650,7 @@ function diffContactFields(before,after,fields){
   fields.forEach(function(f){
     var a=before? before[f] : undefined, b=after[f];
     if(a===undefined) a=null; if(b===undefined) b=null;
-    var same = f==='notes' ? (String(a||'')===String(b||'')) : (a===b);
+    var same = (f==='notes'||f==='campaign') ? (String(a||'')===String(b||'')) : (a===b || ((a===null||a==='') && (b===null||b==='')));
     if(!same){ changes.push({field:f, fieldLabel:CONTACT_FIELD_LABELS[f]||f, from:formatContactFieldValue(f,a), to:formatContactFieldValue(f,b)}); }
   });
   return changes;
@@ -747,9 +769,38 @@ var IMPORT_FIELDS={
   email:['email','e-mail','mail','courriel','adresse e-mail','adresse email'],
   phone:['telephone','tel','tel.','phone','mobile','portable','numero','whatsapp','contact telephonique'],
   company:['societe','entreprise','company','organisation','structure','employeur'],
-  source:['source','origine','canal'],
+  source:['source','origine'],
+  civility:['civilite','civ','civ.','titre','genre'],
+  leadType:['type','type de lead','type de client','categorie','segment','profil'],
+  channel:['canal','canal d\'entree','canal d entree','canal entree','canal de contact','moyen de contact'],
+  campaign:['campagne','campaign','operation','evenement'],
   notes:['notes','note','commentaire','commentaires','remarque','remarques','besoin']
 };
+/* Reconnaissance des valeurs importées (civilité, type, canal) */
+function matchCivility(v){
+  var n=normText(v).replace(/\./g,'').trim(); if(!n) return '';
+  if(['m','mr','monsieur','mons'].indexOf(n)>=0) return 'M.';
+  if(['mme','madame','mlle','mademoiselle','mrs','ms'].indexOf(n)>=0) return 'Mme';
+  return null;
+}
+function matchLeadType(v){
+  var n=normText(v); if(!n) return '';
+  if(/diaspora|etranger|expatri/.test(n)) return 'diaspora';
+  if(/institution|banque|assurance|caisse|fonds de pension|mutuelle|etat/.test(n)) return 'institutionnel';
+  if(/entreprise|societe|epargne salariale|pme|personne morale|corporate/.test(n)) return 'entreprise';
+  if(/particulier|individu|personne physique|prive/.test(n)) return 'particulier';
+  return null;
+}
+function matchChannel(v){
+  var n=normText(v); if(!n) return '';
+  var exact=CHANNELS.filter(function(x){return normText(x)===n;})[0]; if(exact) return exact;
+  var rules=[[/simulat/,'Simulateur'],[/whats|wa$/,'WhatsApp'],[/facebook|instagram|meta|fb|insta/,'Facebook / Instagram'],[/linkedin/,'LinkedIn'],
+    [/appli|app mobile|^app$|mobile/,'Application mobile'],[/site|formulaire|web/,'Formulaire du site'],[/tel|appel|phone/,'Téléphone'],
+    [/agence|guichet|bureau/,'Agence'],[/salon|evenement|foire|seminaire|conference/,'Événement'],[/apporteur|distributeur|partenaire/,'Apporteur d\u2019affaires'],
+    [/excel|import|fichier/,'Import Excel'],[/manuel|saisie/,'Saisie manuelle']];
+  for(var i=0;i<rules.length;i++){ if(rules[i][0].test(n)) return rules[i][1]; }
+  return null;
+}
 function mapImportHeaders(headers){
   var map={};
   headers.forEach(function(h,idx){
@@ -764,7 +815,9 @@ function buildImportRows(rows){
     function g(f){ return map[f]!=null ? String(r[map[f]]||'').trim() : ''; }
     var name=g('name') || [g('firstName'),g('lastName')].filter(Boolean).join(' ');
     var src=g('source'), srcMatch=SOURCES.filter(function(x){return normText(x)===normText(src);})[0];
-    out.push({line:k+2, name:name, email:g('email'), phone:g('phone'), company:g('company'), source:srcMatch||'', rawSource:src, notes:g('notes')});
+    out.push({line:k+2, name:name, email:g('email'), phone:g('phone'), company:g('company'), source:srcMatch||'', rawSource:src, notes:g('notes'),
+      civility:matchCivility(g('civility')), rawCivility:g('civility'), leadType:matchLeadType(g('leadType')), rawLeadType:g('leadType'),
+      channel:matchChannel(g('channel')), rawChannel:g('channel'), campaign:g('campaign')});
   });
   return {map:map, headers:headers, rows:out};
 }
@@ -789,7 +842,7 @@ function downloadText(filename,data){
   });
 }
 function modalImportLeads(){
-  var body='<div class="notice info">Importez la liste de leads que vous tenez déjà (Excel, fichier d\'événement, formulaire…). Dans Excel : <b>Fichier → Enregistrer sous → CSV</b>. Colonnes reconnues : <b>Nom</b> (ou Prénom + Nom), E-mail, Téléphone, Société, Source, Notes. <button class="linkish" id="imp-template">Télécharger un modèle</button></div>'+
+  var body='<div class="notice info">Importez la liste de leads que vous tenez déjà (Excel, fichier d\'événement, formulaire…). Dans Excel : <b>Fichier → Enregistrer sous → CSV</b>. Colonnes reconnues : <b>Nom</b> (ou Prénom + Nom), Civilité, E-mail, Téléphone, Société, Type, Source, Canal, Campagne, Notes. <button class="linkish" id="imp-template">Télécharger un modèle</button></div>'+
     '<label class="dropzone" id="imp-drop"><input type="file" id="imp-file" accept=".csv,.txt,text/csv"><b>Choisir un fichier CSV</b> ou le glisser ici</label>'+
     '<div id="imp-result"></div>';
   openModal('Importer des leads', body,
@@ -797,7 +850,9 @@ function modalImportLeads(){
   document.getElementById('modal-cancel').onclick=closeModal;
   document.getElementById('modal-close').onclick=closeModal;
   document.getElementById('imp-template').onclick=function(){
-    downloadText('modele-import-leads-soaga.csv','﻿Nom;E-mail;Téléphone;Société;Source;Notes\r\nAwa Diouf;awa.diouf@exemple.com;+221 77 000 00 00;SCI Baobab;Salon / événement;Intéressée par l\'épargne salariale\r\n');
+    downloadText('modele-import-leads-soaga.csv','\ufeffCivilité;Nom;E-mail;Téléphone;Société;Type;Source;Canal;Campagne;Notes\r\n'+
+      'Mme;Awa Diouf;awa.diouf@exemple.com;+229 01 97 00 00 00;SCI Baobab;Entreprise;Salon / événement;Événement;Salon de l\'épargne 2026;Intéressée par l\'épargne salariale\r\n'+
+      'M.;Kouassi Yao;;+225 07 00 11 22 33;;Diaspora;Réseaux sociaux;WhatsApp;Diaspora Noël 2026;Souhaite investir depuis la France\r\n');
   };
   var state={parsed:null, filename:''};
   var drop=document.getElementById('imp-drop'), fileEl=document.getElementById('imp-file');
@@ -831,11 +886,15 @@ function modalImportLeads(){
     var label={ok:'<span class="badge badge-success">À importer</span>',dup:'<span class="badge badge-warning">Déjà dans le CRM</span>',dupfile:'<span class="badge badge-warning">Doublon dans le fichier</span>',noname:'<span class="badge badge-critical">Sans nom</span>'};
     var html='<div class="imp-stats"><span class="badge badge-navy">'+esc(state.filename)+' · '+parsed.rows.length+' ligne(s)</span>'+
       '<span class="badge badge-success">'+n.ok+' nouveau(x)</span>'+(n.dup+n.dupfile?'<span class="badge badge-warning">'+(n.dup+n.dupfile)+' doublon(s)</span>':'')+(n.noname?'<span class="badge badge-critical">'+n.noname+' sans nom</span>':'')+'</div>';
-    html+='<div class="import-preview"><table><thead><tr><th>Ligne</th><th>Statut</th><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Société</th><th>Source</th></tr></thead><tbody>'+
-      parsed.rows.slice(0,200).map(function(r){ return '<tr><td class="mono">'+r.line+'</td><td>'+label[r.status]+(r.dup?'<div class="row-sub">'+esc(r.dup)+'</div>':'')+'</td><td>'+esc(r.name||'—')+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.phone)+'</td><td>'+esc(r.company)+'</td><td>'+esc(r.source||r.rawSource||'')+'</td></tr>'; }).join('')+
+    html+='<div class="import-preview"><table><thead><tr><th>Ligne</th><th>Statut</th><th>Civ.</th><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Société</th><th>Type</th><th>Source</th><th>Canal</th><th>Campagne</th></tr></thead><tbody>'+
+      parsed.rows.slice(0,200).map(function(r){
+        function cell(val,raw,lab){ if(val) return esc(lab?lab(val):val); if(raw) return '<span class="imp-unk" title="Valeur non reconnue : la valeur par défaut sera utilisée">'+esc(raw)+' ?</span>'; return '<span class="row-sub">défaut</span>'; }
+        return '<tr><td class="mono">'+r.line+'</td><td>'+label[r.status]+(r.dup?'<div class="row-sub">'+esc(r.dup)+'</div>':'')+'</td><td>'+(r.civility?esc(r.civility):r.rawCivility?'<span class="imp-unk">'+esc(r.rawCivility)+' ?</span>':'—')+'</td><td>'+esc(r.name||'—')+'</td><td>'+esc(r.email)+'</td><td>'+esc(r.phone)+'</td><td>'+esc(r.company)+'</td><td>'+cell(r.leadType,r.rawLeadType,function(k){return LEAD_TYPES[k].split(' (')[0];})+'</td><td>'+esc(r.source||r.rawSource||'')+'</td><td>'+cell(r.channel,r.rawChannel)+'</td><td>'+esc(r.campaign||'')+'</td></tr>'; }).join('')+
       '</tbody></table></div>';
     html+='<div class="field-row"><div class="field"><label>Source (si absente du fichier)</label><select id="imp-source">'+SOURCES.map(function(x){return '<option'+(x==='Salon / événement'?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div>'+
-      '<div class="field"><label>Étape</label><select id="imp-stage">'+LEAD_STAGES.map(function(st){return '<option value="'+st+'">'+STAGE_MAP[st].label+'</option>';}).join('')+'</select></div></div>';
+      '<div class="field"><label>Étape</label><select id="imp-stage">'+LEAD_STAGES.filter(function(st){return st!=='qualifie';}).map(function(st){return '<option value="'+st+'">'+STAGE_MAP[st].label+'</option>';}).join('')+'</select></div></div>';
+    html+='<div class="field-row"><div class="field"><label>Type de lead (si absent ou non reconnu)</label><select id="imp-leadtype">'+Object.keys(LEAD_TYPES).map(function(k){return '<option value="'+k+'">'+LEAD_TYPES[k]+'</option>';}).join('')+'</select></div>'+
+      '<div class="field"><label>Canal (si absent ou non reconnu)</label><select id="imp-channel">'+CHANNELS.map(function(x){return '<option'+(x==='Import Excel'?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select></div></div>';
     html+='<div class="field"><label>Consentement recueilli pour (laisser vide si non recueilli)</label>'+consentChecks('data-imp-consent',null)+'</div>';
     html+='<div class="field"><div class="checks"><label><input type="checkbox" id="imp-skipdup" checked> Ignorer les doublons</label><label><input type="checkbox" id="imp-mine" checked> M\'attribuer ces leads</label></div></div>';
     res.innerHTML=html;
@@ -853,6 +912,7 @@ function modalImportLeads(){
     var go=this, root=document.getElementById('modal');
     var skip=document.getElementById('imp-skipdup').checked, mine=document.getElementById('imp-mine').checked;
     var src=document.getElementById('imp-source').value, stage=document.getElementById('imp-stage').value;
+    var defType=document.getElementById('imp-leadtype').value, defChannel=document.getElementById('imp-channel').value;
     var consent=readConsent(root,'data-imp-consent'), anyConsent=Object.keys(consent).some(function(k){return consent[k];});
     var todo=state.parsed.rows.filter(function(r){ return r.status==='ok' || (!skip && (r.status==='dup'||r.status==='dupfile')); });
     var done=0, failed=0, idx=0, me=(S.me&&S.me.id)||null;
@@ -866,7 +926,8 @@ function modalImportLeads(){
       var r=todo[idx++], now=nowISO();
       var data={name:r.name, company:r.company, email:r.email, phone:r.phone, isPartner:false, stage:stage,
         source:r.source||src, score:20, amount:0, probability:0, notes:r.notes,
-        ownerId:mine?me:null, createdBy:me, createdAt:now, updatedAt:now,
+        ownerId:mine?me:null, createdBy:me, createdAt:now, updatedAt:now, stageSince:now,
+        civility:r.civility||null, leadType:r.leadType||defType, channel:r.channel||defChannel, campaign:r.campaign||null,
         importFile:state.filename};
       if(anyConsent) data.consent=Object.assign({date:now, origin:'Import '+state.filename}, consent);
       S.db.collection('contacts').add(data).then(function(ref){
@@ -1447,12 +1508,13 @@ function viewLeads(){
   if(!S.loaded.contacts){ html+='<div class="card panel">'+emptyState('leads','Chargement…','Connexion au stockage partagé.')+'</div>'; return html; }
   if(!list.length){ html+='<div class="card">'+emptyState('leads','Aucun lead ici','Ajoutez un lead ou changez de filtre.')+'</div>'; return html; }
 
-  html+='<div class="card table-wrap"><table><thead><tr><th>Lead</th><th>Société</th><th>Source</th><th>Score</th><th>Étape</th><th>Propriétaire</th><th>Créé</th></tr></thead><tbody>';
+  html+='<div class="card table-wrap"><table><thead><tr><th>Lead</th><th>Type</th><th>Société</th><th>Canal / source</th><th>Score</th><th>Étape</th><th>Propriétaire</th><th>Créé</th></tr></thead><tbody>';
   list.forEach(function(c){
     html+='<tr data-open-contact="'+c._id+'">'+
-      '<td><div class="row-name">'+esc(c.name)+(isUnattended(c)?' <span class="badge badge-critical">Sans suivi</span>':'')+(hasDuplicate(c)?' <span class="badge badge-warning">Doublon ?</span>':'')+'</div><div class="row-sub">'+esc(c.email||c.phone||'')+'</div></td>'+
+      '<td><div class="row-name">'+esc(contactDisplayName(c))+(isUnattended(c)?' <span class="badge badge-critical">Sans suivi</span>':'')+(hasDuplicate(c)?' <span class="badge badge-warning">Doublon ?</span>':'')+'</div><div class="row-sub">'+esc(c.email||c.phone||'')+'</div></td>'+
+      '<td class="row-sub">'+(c.leadType&&LEAD_TYPES[c.leadType]?esc(LEAD_TYPES[c.leadType].split(' (')[0]):'—')+'</td>'+
       '<td>'+esc(c.company||'—')+'</td>'+
-      '<td><span class="badge badge-navy">'+esc(c.source||'Autre')+'</span></td>'+
+      '<td>'+(c.channel?'<div class="row-sub">'+esc(c.channel)+'</div>':'')+'<span class="badge badge-navy">'+esc(c.source||'Autre')+'</span></td>'+
       '<td>'+scorePill(c.score)+'</td>'+
       '<td><span class="badge badge-accent">'+STAGE_MAP[c.stage].short+'</span></td>'+
       '<td>'+ownerChip(c.ownerId||c.createdBy)+'</td>'+
@@ -1839,7 +1901,23 @@ function drawerInfos(c){
   html+='</div>';
 
   if(!c.isPartner){
-    html+='<div class="section-title">Qualification</div>';
+    html+='<div class="section-title">Profil du lead</div>';
+    html+='<div class="field-row">'+
+      '<div class="field"><label>Civilité</label><select data-q="civility"><option value="">—</option>'+CIVILITES.map(function(x){return '<option'+(c.civility===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div>'+
+      '<div class="field"><label>Type de lead</label><select data-q="leadType"><option value="">—</option>'+Object.keys(LEAD_TYPES).map(function(k){return '<option value="'+k+'"'+(c.leadType===k?' selected':'')+'>'+LEAD_TYPES[k]+'</option>';}).join('')+'</select></div></div>';
+    html+='<div class="field-row">'+
+      '<div class="field"><label>Canal d\u2019entrée</label><select data-q="channel"><option value="">—</option>'+CHANNELS.map(function(x){return '<option'+(c.channel===x?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select></div>'+
+      '<div class="field"><label>Campagne</label><input data-q="campaign" list="dl-campaigns" value="'+esc(c.campaign||'')+'" placeholder="Aucune"></div></div>'+
+      campaignDatalist();
+    var miss=qualifMissing(c), done=QUALIF_FIELDS.length-miss.length;
+    html+='<div class="section-title">Fiche de qualification <span class="qbadge'+(miss.length?'':' ok')+'">'+done+'/'+QUALIF_FIELDS.length+(miss.length?'':' · complète')+'</span></div>';
+    html+='<div class="qgrid">'+QUALIF_FIELDS.map(function(f){
+      var v=c[f.id];
+      if(f.type==='amount') return '<div class="field"><label>'+f.label+' (FCFA)</label><input type="number" min="0" step="50000" data-q="'+f.id+'" value="'+(Number(v)||'')+'" placeholder="0"></div>';
+      return '<div class="field"><label>'+f.label+'</label><select data-q="'+f.id+'"><option value="">—</option>'+f.options.map(function(o){return '<option'+(v===o?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select></div>';
+    }).join('')+'</div>';
+    if(miss.length && (c.stage==='nouveau'||c.stage==='a_qualifier')) html+='<div class="row-sub" style="margin:-4px 0 10px">À compléter pour passer en « Qualifié » : '+miss.map(function(f){return f.label.toLowerCase();}).join(', ')+'.</div>';
+    html+='<div class="section-title">Parcours</div>';
     html+='<div class="field"><label>Étape du parcours <span class="mini">depuis le '+fmtDate(stageSince(c))+' ('+fmtDays(daysIn(stageSince(c)))+')</span></label><select data-field="stage">'+STAGES.map(function(s){return '<option value="'+s.id+'"'+(c.stage===s.id?' selected':'')+'>'+s.label+'</option>';}).join('')+'</select></div>';
     if(c.stage==='perdu' && c.lostReason) html+='<div class="kv"><div class="k">Motif de perte</div><div class="v">'+esc(c.lostReason)+(c.lostComment?' — '+esc(c.lostComment):'')+'</div></div>';
     var hist=(c.stageHistory||[]).slice().reverse();
@@ -1958,27 +2036,37 @@ function closeModal(){ document.getElementById('modal-scrim').classList.remove('
 
 function modalNewContact(){
   var defaultPartner = S.route==='clients' && S.clientFilter==='partenaires';
-  var body='<div class="field-row"><div class="field"><label>Nom complet *</label><input id="f-name" placeholder="Awa Diouf"></div>'+
+  var body='<div class="field-row"><div class="field" style="flex:0 0 96px"><label>Civilité *</label><select id="f-civility"><option value="">—</option>'+CIVILITES.map(function(x){return '<option>'+x+'</option>';}).join('')+'</select></div>'+
+    '<div class="field"><label>Nom complet *</label><input id="f-name" placeholder="Awa Diouf"></div></div>'+
+    '<div class="field-row">'+
     '<div class="field"><label>Société</label><input id="f-company" placeholder="SCI Baobab"></div></div>'+
-    '<div class="field-row"><div class="field"><label>Email</label><input id="f-email" type="email" placeholder="awa@exemple.com"></div>'+
-    '<div class="field"><label>Téléphone</label><input id="f-phone" placeholder="+221 77 000 00 00"></div></div>'+
+    '<div class="field-row"><div class="field"><label>Email *</label><input id="f-email" type="email" placeholder="awa@exemple.com"></div>'+
+    '<div class="field"><label>Téléphone *</label><input id="f-phone" placeholder="+229 01 00 00 00 00"></div></div>'+
+    '<div class="row-sub" style="margin:-6px 0 10px">* Téléphone ou e-mail : au moins l\u2019un des deux.</div>'+
     '<div class="field"><label>Type de fiche</label><select id="f-ispartner"><option value="0">Lead / prospect</option><option value="1"'+(defaultPartner?' selected':'')+'>Partenaire</option></select></div>'+
     '<div id="f-stage-wrap" class="field-row"><div class="field"><label>Source</label><select id="f-source">'+SOURCES.map(function(s){return '<option>'+s+'</option>';}).join('')+'</select></div>'+
-    '<div class="field"><label>Étape</label><select id="f-stage">'+STAGES.filter(function(s){return s.id!=='client'&&s.id!=='perdu';}).map(function(s){return '<option value="'+s.id+'">'+s.label+'</option>';}).join('')+'</select></div></div>'+
+    '<div class="field"><label>Type de lead *</label><select id="f-leadtype">'+Object.keys(LEAD_TYPES).map(function(k){return '<option value="'+k+'">'+LEAD_TYPES[k]+'</option>';}).join('')+'</select></div></div>'+
+    '<div id="f-stage-wrap2" class="field-row"><div class="field"><label>Canal d\u2019entrée *</label><select id="f-channel">'+CHANNELS.map(function(x){return '<option'+(x==='Saisie manuelle'?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select></div>'+
+    '<div class="field"><label>Campagne</label><input id="f-campaign" list="dl-campaigns" placeholder="Aucune"></div>'+campaignDatalist()+'</div>'+
+    '<div id="f-stage-wrap3" class="field-row"><div class="field"><label>Étape</label><select id="f-stage">'+STAGES.filter(function(s){return s.id!=='client'&&s.id!=='perdu';}).map(function(s){return '<option value="'+s.id+'">'+s.label+'</option>';}).join('')+'</select></div></div>'+
     '<div class="field"><label>Notes</label><textarea id="f-notes" placeholder="Contexte, besoin exprimé…"></textarea></div>'+
     '<div class="field"><label>Consentement de contact recueilli</label>'+consentChecks('data-new-consent',null)+'</div>'+
     '<div id="f-dups"></div>';
   openModal('Nouvelle fiche contact', body,
     '<button class="btn btn-ghost" id="modal-cancel">Annuler</button><button class="btn btn-accent" id="modal-save">Créer la fiche</button>');
   document.getElementById('f-ispartner').addEventListener('change',function(){
-    document.getElementById('f-stage-wrap').style.display = this.value==='1' ? 'none':'flex';
+    var v=this.value==='1' ? 'none':'flex';
+    ['f-stage-wrap','f-stage-wrap2','f-stage-wrap3'].forEach(function(id){ document.getElementById(id).style.display=v; });
   });
-  if(defaultPartner) document.getElementById('f-stage-wrap').style.display='none';
+  if(defaultPartner) ['f-stage-wrap','f-stage-wrap2','f-stage-wrap3'].forEach(function(id){ document.getElementById(id).style.display='none'; });
   document.getElementById('modal-cancel').onclick=closeModal;
   document.getElementById('modal-close').onclick=closeModal;
   document.getElementById('modal-save').onclick=function(){
     var name=document.getElementById('f-name').value.trim();
     if(!name){ toast('Le nom est requis.'); return; }
+    var isP=document.getElementById('f-ispartner').value==='1';
+    if(!isP && !document.getElementById('f-civility').value){ toast('La civilité est requise.'); return; }
+    if(!isP && !document.getElementById('f-email').value.trim() && !document.getElementById('f-phone').value.trim()){ toast('Renseignez au moins un téléphone ou un e-mail.'); return; }
     if(!writeCheck()) return;
     var saveBtn=document.getElementById('modal-save');
     var probe={name:name, email:document.getElementById('f-email').value.trim(), phone:document.getElementById('f-phone').value.trim(), company:document.getElementById('f-company').value.trim()};
@@ -1999,6 +2087,12 @@ function modalNewContact(){
       ownerId:(S.me&&S.me.id)||null, createdBy:(S.me&&S.me.id)||null,
       createdAt:nowISO(), updatedAt:nowISO(), stageSince:nowISO()
     };
+    if(!isPartner){
+      data.civility=document.getElementById('f-civility').value||null;
+      data.leadType=document.getElementById('f-leadtype').value;
+      data.channel=document.getElementById('f-channel').value;
+      data.campaign=document.getElementById('f-campaign').value.trim()||null;
+    }
     if(Object.keys(newConsent).some(function(k){return newConsent[k];})) data.consent=Object.assign({date:nowISO(), origin:'Saisie manuelle'}, newConsent);
     S.db.collection('contacts').add(data).then(function(ref){
       toast(isPartner?'Partenaire ajouté.':'Lead ajouté au pipeline.');
@@ -2130,6 +2224,11 @@ function saveContactFromDrawer(c){
   if(amtEl) fields.push('amount');
   if(probEl) fields.push('probability');
   if(notesEl) fields.push('notes');
+  d.querySelectorAll('[data-q]').forEach(function(el){
+    var f=el.getAttribute('data-q');
+    after[f] = f==='plannedAmount' ? (Number(el.value)||0) : (el.value.trim()||null);
+    fields.push(f);
+  });
   var changes=diffContactFields(c,after,fields);
   if(!changes.length){ toast('Aucune modification à enregistrer.'); return; }
   var patch={updatedAt:nowISO()};
@@ -2165,6 +2264,15 @@ function moveStage(contactId,newStage,lost){
   if(c && c.stage===newStage) return;
   /* Perdu : motif obligatoire (cahier des charges §5, M3.3) */
   if(newStage==='perdu' && !lost){ modalLostReason(contactId); return; }
+  /* Qualifié : fiche de qualification complétée (cahier des charges §5) */
+  if(c && (newStage==='qualifie' || PIPELINE_STAGES.indexOf(newStage)>=0) && (c.stage==='nouveau'||c.stage==='a_qualifier')){
+    var miss=qualifMissing(c);
+    if(miss.length){
+      toast('Complétez d\u2019abord la fiche de qualification ('+miss.length+' champ'+(miss.length>1?'s':'')+' manquant'+(miss.length>1?'s':'')+').');
+      if(S.drawer.open && S.drawer.contactId===contactId) renderDrawer(); else openDrawer(contactId);
+      return;
+    }
+  }
   var oldStage = c? c.stage : null;
   var now=nowISO();
   var patch={stage:newStage, stageSince:now, updatedAt:now};
@@ -2217,9 +2325,10 @@ function exportContactsCsv(){
   if(!window.claude || !window.claude.use){ toast('Export indisponible dans cet aperçu.'); return; }
   window.claude.use('downloads').then(function(downloads){
     if(!downloads){ toast('Export indisponible dans cette vue.'); return; }
-    var rows=[['Nom','Société','Type','Étape','Source','Score','Montant (FCFA)','Propriétaire','Créé le']];
+    var rows=[['Civilité','Nom','Société','Type','Type de lead','Étape','Source','Canal','Campagne','Score','Montant (FCFA)','Objectif','Horizon','Montant envisagé (FCFA)','Tolérance au risque','Revenus','Préférence de contact','Propriétaire','Créé le']];
     S.contacts.forEach(function(c){
-      rows.push([c.name, c.company||'', c.isPartner?'Partenaire':'Contact', c.isPartner?'':(STAGE_MAP[c.stage]?STAGE_MAP[c.stage].label:''), c.source||'', c.isPartner?'':(c.score||0), c.isPartner?'':(c.amount||0), profileName(c.ownerId)||'', fmtDate(c.createdAt)]);
+      rows.push([c.civility||'', c.name, c.company||'', c.isPartner?'Partenaire':'Contact', c.leadType&&LEAD_TYPES[c.leadType]?LEAD_TYPES[c.leadType]:'', c.isPartner?'':(STAGE_MAP[c.stage]?STAGE_MAP[c.stage].label:''), c.source||'', c.channel||'', c.campaign||'', c.isPartner?'':(c.score||0), c.isPartner?'':(c.amount||0),
+        c.savingsGoal||'', c.horizon||'', c.plannedAmount||'', c.riskProfile||'', c.incomeBracket||'', c.contactPref||'', profileName(c.ownerId)||'', fmtDate(c.createdAt)]);
     });
     var csv = rows.map(function(r){ return r.map(csvEscape).join(';'); }).join('\r\n');
     downloads.save({filename:'soaga-crm-export-'+new Date().toISOString().slice(0,10)+'.csv', data:'﻿'+csv}).then(function(){

@@ -8,7 +8,8 @@ Identité visuelle (couleurs, logo, typographie) conforme à `BRAND.md`, extrait
 
 Le cahier de besoins couvre un périmètre très large (leads, pipeline, marketing automation, réseaux sociaux, chatbot, WhatsApp Business, service client avec SLA, vision 360°, reporting, intégrations SI, sécurité…). Cette première version se concentre sur le cœur commercial :
 
-- **Leads** — capture, qualification, scoring (froid / tiède / chaud).
+- **Leads** — capture, qualification, scoring (froid / tiède / chaud). Champs du cahier des charges (M1.2, M1.3) : civilité, téléphone ou e-mail (au moins l'un des deux), type de lead (particulier, entreprise / épargne salariale, institutionnel, diaspora), source, canal d'entrée, campagne.
+- **Fiche de qualification** (M1.7) — objectif d'épargne, horizon de placement, montant envisagé, tolérance au risque, tranche de revenus, préférence de contact, avec un compteur « x/6 ». Un lead ne peut passer en « Qualifié » (ou plus loin) que si la fiche est complète.
 - **Parcours prospect FCP** — vue Kanban glisser-déposer sur les étapes du cahier des charges (§5) : Nouveau lead → À qualifier → Qualifié → RDV planifié → RDV réalisé → Proposition FCP → Souscription → Client, plus Perdu (motif obligatoire) et À réactiver. Chaque fiche affiche depuis quand elle est dans son étape et l'historique du temps passé par étape. Les fiches enregistrées avec les anciennes étapes « Prospect » et « Opportunité » s'affichent en « RDV planifié » et « Proposition FCP ».
 - **Clients & partenaires** — fiche 360° : informations, historique des échanges, activités liées, tickets liés.
 - **Activités & tâches** — appels, rendez-vous, relances, avec repérage des échéances en retard.
@@ -21,7 +22,7 @@ Le cahier de besoins couvre un périmètre très large (leads, pipeline, marketi
   - *Marketing* : tableau de bord sources / campagnes / consentements, Leads, Campagnes, Base de connaissances, Rapports ;
   - *Direction* et *Administrateur* : tous les modules et la vue d'ensemble.
   L'attribution des rôles est vérifiée par le stockage (personne ne peut se donner un rôle lui-même). Les restrictions de modules sont appliquées par l'application ; un cloisonnement des données par rôle côté serveur reste à faire.
-- **Import de leads (CSV)** — import d'un fichier Excel enregistré en CSV, avec aperçu, reconnaissance automatique des colonnes (Nom ou Prénom + Nom, E-mail, Téléphone, Société, Source, Notes), détection des doublons et modèle téléchargeable.
+- **Import de leads (CSV)** — import d'un fichier Excel enregistré en CSV, avec aperçu, reconnaissance automatique des colonnes (Nom ou Prénom + Nom, Civilité, E-mail, Téléphone, Société, Type, Source, Canal, Campagne, Notes) ; les valeurs sont reconnues même écrites autrement (« Madame » → Mme, « Facebook » → Facebook / Instagram, « Société » → Entreprise…), et une valeur inconnue est signalée puis remplacée par la valeur par défaut choisie, détection des doublons et modèle téléchargeable.
 - **Doublons** — alerte à la création d'une fiche et badge « Doublon ? » (même e-mail, même téléphone ou même nom + société).
 - **Consentements** — e-mail / SMS / WhatsApp par fiche, avec date et origine ; les campagnes e-mail / SMS / WhatsApp ne ciblent que les contacts ayant consenti.
 - **Leads sans suivi** — un lead sans propriétaire, ou sans échange ni tâche depuis plus de 48 h, est signalé (filtre dédié, alerte sur le tableau de bord).
