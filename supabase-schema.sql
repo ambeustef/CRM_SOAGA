@@ -90,12 +90,12 @@ drop policy if exists "lecture équipe" on public.records;
 create policy "lecture équipe" on public.records
   for select to authenticated using (true);
 
--- Création : tout membre connecté ; les rôles (« team ») sont attribués par un admin uniquement ;
+-- Création : tout membre connecté ; les rôles (« team ») et les paramètres (« settings ») sont réservés aux admins ;
 -- « members » : chacun ne crée que sa propre ligne de présence
 drop policy if exists "création" on public.records;
 create policy "création" on public.records
   for insert to authenticated with check (
-    (collection <> 'team' or public.is_admin())
+    (collection not in ('team','settings') or public.is_admin())
     and (collection <> 'members' or id = auth.uid()::text or public.is_admin())
   );
 
@@ -104,15 +104,15 @@ drop policy if exists "modification" on public.records;
 create policy "modification" on public.records
   for update to authenticated using (
     collection <> 'audit'
-    and (collection <> 'team' or public.is_admin())
+    and (collection not in ('team','settings') or public.is_admin())
     and (collection <> 'members' or id = auth.uid()::text or public.is_admin())
   );
 
--- Suppression : jamais sur le journal d'audit ; « team » réservé aux admins
+-- Suppression : jamais sur le journal d'audit ; « team » et « settings » réservés aux admins
 drop policy if exists "suppression" on public.records;
 create policy "suppression" on public.records
   for delete to authenticated using (
-    collection <> 'audit' and (collection <> 'team' or public.is_admin())
+    collection <> 'audit' and (collection not in ('team','settings') or public.is_admin())
   );
 
 -- Le rôle « Administrateur » attribué dans le CRM donne aussi le droit d'administrer (is_admin)
