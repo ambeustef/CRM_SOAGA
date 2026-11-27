@@ -317,6 +317,7 @@ tbody tr:hover{background:var(--surface-2)}
 .fund-sugg{list-style:none;margin:6px 0 12px;padding:0}
 .fund-sugg li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border);font-size:12.5px}
 .fund-sugg li b{font-weight:600}
+td.overdue{color:var(--critical);font-weight:600}
 .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .kcard .meta{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .kcard .amt{font-family:"Roboto Mono",monospace;font-size:11.5px;color:var(--text-muted);font-weight:600}
@@ -534,8 +535,8 @@ var TICKET_CATS = ['Compte & accès','Produit / épargne','Facturation','Réclam
 var PRIORITIES = {basse:{label:'Basse',hours:120,cls:'badge-muted'},normale:{label:'Normale',hours:72,cls:'badge-navy'},haute:{label:'Haute',hours:24,cls:'badge-warning'},urgente:{label:'Urgente',hours:4,cls:'badge-critical'}};
 var TICKET_STATUSES = {ouvert:{label:'Ouvert',cls:'badge-critical'},en_cours:{label:'En cours',cls:'badge-warning'},resolu:{label:'Résolu',cls:'badge-success'},ferme:{label:'Fermé',cls:'badge-muted'}};
 var TASK_STATUS_LABELS = {a_faire:'À faire', fait:'Terminée'};
-var ENTITY_LABELS = {contact:'Fiche', task:'Tâche', ticket:'Ticket', interaction:'Échange', campaign:'Campagne', kb:'Article', team:'Rôle', import:'Import de fichier'};
-var ENTITY_GENDER = {contact:'f', task:'f', ticket:'m', interaction:'m', campaign:'f', kb:'m', team:'m', import:'m'};
+var ENTITY_LABELS = {opportunity:'Opportunité', contact:'Fiche', task:'Tâche', ticket:'Ticket', interaction:'Échange', campaign:'Campagne', kb:'Article', team:'Rôle', import:'Import de fichier'};
+var ENTITY_GENDER = {opportunity:'f', contact:'f', task:'f', ticket:'m', interaction:'m', campaign:'f', kb:'m', team:'m', import:'m'};
 var PARTICIPLE = {
   create:{f:'créée',m:'créé'},
   update:{f:'modifiée',m:'modifié'},
@@ -547,7 +548,7 @@ var CONTACT_FIELD_LABELS = {stage:'Étape', score:'Score', amount:'Montant', pro
 var ROLES = {commercial:'Commercial', service_client:'Service client', marketing:'Marketing', direction:'Direction', admin:'Administrateur'};
 // Modules visibles par rôle ; Direction et Administrateur voient tout
 var ROLE_ACCESS = {
-  commercial:['dashboard','leads','pipeline','clients','catalogue','activities','kb'],
+  commercial:['dashboard','leads','pipeline','opportunities','clients','catalogue','activities','kb'],
   service_client:['dashboard','clients','catalogue','activities','tickets','kb'],
   marketing:['dashboard','leads','catalogue','campaigns','kb','reports'],
   direction:'all', admin:'all'
@@ -586,6 +587,7 @@ var ICONS = {
   book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   reports:'<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 15l3.5-5 3 3L19 7"/>',
   team:'<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   funds:'<path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>'
 };
 function icon(name,size){return '<svg width="'+(size||16)+'" height="'+(size||16)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[name]+'</svg>';}
@@ -594,6 +596,7 @@ var NAV = [
   {id:'dashboard',label:'Tableau de bord',icon:'dashboard'},
   {id:'leads',label:'Leads',icon:'leads',count:true},
   {id:'pipeline',label:'Pipeline',icon:'pipeline'},
+  {id:'opportunities',label:'Opportunités',icon:'target',count:true},
   {id:'clients',label:'Clients & partenaires',icon:'clients'},
   {id:'catalogue',label:'Catalogue FCP',icon:'funds'},
   {id:'activities',label:'Activités & tâches',icon:'activities',count:true},
@@ -607,8 +610,9 @@ var NAV = [
 /* ===================== state ===================== */
 var S = {
   route:'dashboard',
+  opps:[], oppPipe:'all', oppStatus:'ouverte',
   contacts:[], tasks:[], tickets:[], interactions:[], audit:[], team:[], campaigns:[], kb:[],
-  loaded:{contacts:false,tasks:false,tickets:false,interactions:false,audit:false,team:false,campaigns:false,kb:false},
+  loaded:{opps:false,contacts:false,tasks:false,tickets:false,interactions:false,audit:false,team:false,campaigns:false,kb:false},
   me:null, profileCache:{}, canEdit:false, myRole:'commercial', members:null,
   db:null, userCap:null,
   search:'', leadFilter:'all', clientFilter:'all', taskFilter:'open', ticketFilter:'open',
@@ -703,7 +707,7 @@ function diffContactFields(before,after,fields){
 }
 function auditEntityIcon(entityType){
   return entityType==='contact'?'leads': entityType==='task'?'activities': entityType==='ticket'?'tickets':
-    entityType==='campaign'?'campaign': entityType==='kb'?'book': entityType==='team'?'team': entityType==='import'?'reports':'activities';
+    entityType==='opportunity'?'target': entityType==='campaign'?'campaign': entityType==='kb'?'book': entityType==='team'?'team': entityType==='import'?'reports':'activities';
 }
 function auditTitle(entry){
   var g=ENTITY_GENDER[entry.entityType]||'m';
@@ -1165,6 +1169,13 @@ function subscribeAll(){
     render();
   }, function(err){ console.warn('campaigns',err); S.loaded.campaigns=true; render(); });
 
+  S.db.collection('opportunities').orderBy('createdAt','desc').onSnapshot(function(snap){
+    S.opps = snap.docs.map(function(d){ return Object.assign({_id:d.id}, d.data()); });
+    S.loaded.opps = true;
+    ensureProfiles(S.opps.map(function(o){return o.ownerId;}), render);
+    renderNav(); render();
+  }, function(err){ console.warn('opportunities',err); S.loaded.opps=true; render(); });
+
   S.db.collection('kb_articles').orderBy('createdAt','desc').onSnapshot(function(snap){
     S.kb = snap.docs.map(function(d){ return Object.assign({_id:d.id}, d.data()); });
     S.loaded.kb = true;
@@ -1190,7 +1201,8 @@ function writeCheck(){
 function renderNav(){
   var html='';
   NAV.filter(function(n){ return canAccess(n.id); }).forEach(function(n){
-    var count = n.id==='leads' ? S.contacts.filter(function(c){return !c.isPartner && LEAD_STAGES.indexOf(c.stage)>=0;}).length
+    var count = n.id==='opportunities' ? S.opps.filter(function(o){return o.status==='ouverte' && oppAlerts(o).length;}).length
+      : n.id==='leads' ? S.contacts.filter(function(c){return !c.isPartner && LEAD_STAGES.indexOf(c.stage)>=0;}).length
       : n.id==='activities' ? S.tasks.filter(function(t){return t.status!=='fait';}).length
       : n.id==='tickets' ? openTicketsCount()
       : null;
@@ -1208,6 +1220,7 @@ function topbarConfig(route){
     case 'leads': return {title:'Leads',crumb:'Capture, qualification et affectation',newLabel:'Nouveau lead',search:true};
     case 'pipeline': return {title:'Pipeline commercial',crumb:'Glissez une fiche pour changer son étape',newLabel:'Nouvelle opportunité',search:false};
     case 'clients': return {title:'Clients & partenaires',crumb:'Vue 360° du portefeuille',newLabel:'Nouveau client',search:true};
+    case 'opportunities': return {title:'Opportunités & propositions',crumb:'FCP proposé, montant visé, échéance et probabilité',newLabel:'Nouvelle opportunité',search:true};
     case 'catalogue': return {title:'Catalogue FCP',crumb:'Fonds SOAGA : VL, performances, risque et conditions',newLabel:'',search:true,noNew:true};
     case 'activities': return {title:'Activités & tâches',crumb:'Rendez-vous, relances et tâches',newLabel:'Nouvelle activité',search:false};
     case 'tickets': return {title:'Tickets & réclamations',crumb:'Suivi du service client et des SLA',newLabel:'Nouveau ticket',search:false};
@@ -1814,6 +1827,229 @@ function viewCatalogue(){
   return html;
 }
 
+/* ===================== opportunités & propositions (cahier M3, M2.4, M2.5) ===================== */
+var OPP_PIPELINES = {particuliers:'Particuliers', entreprises:'Entreprises (épargne salariale)', institutionnels:'Institutionnels', versements:'Versements additionnels clients'};
+var OPP_STATUS = {ouverte:'Ouverte', gagnee:'Gagnée', perdue:'Perdue'};
+var PROPOSAL_STATUS = {a_preparer:'À préparer', envoyee:'Envoyée', ouverte:'Ouverte par le prospect', acceptee:'Acceptée', refusee:'Refusée'};
+var PROPOSAL_CHANNELS = ['E-mail','WhatsApp','Remise en main propre'];
+var OPP_IDLE_DAYS = 10;   /* paramètre §10.4 : opportunité sans activité → alerte */
+function fundByCode(code){ for(var i=0;i<FUNDS.list.length;i++) if(FUNDS.list[i].code===code) return FUNDS.list[i]; return null; }
+function defaultPipeline(c){ if(!c) return 'particuliers'; if(c.stage==='client') return 'versements'; return c.leadType==='entreprise'?'entreprises':c.leadType==='institutionnel'?'institutionnels':'particuliers'; }
+function oppAlerts(o){
+  if(o.status!=='ouverte') return [];
+  var a=[], idle=daysIn(o.lastActivityAt||o.updatedAt||o.createdAt);
+  if(idle!==null && idle>=OPP_IDLE_DAYS) a.push({cls:'badge-warning', t:'Sans activité '+idle+' j'});
+  if(o.dueDate && new Date(o.dueDate) < new Date(new Date().toDateString())) a.push({cls:'badge-critical', t:'Échéance dépassée'});
+  return a;
+}
+/* M2.5 : le FCP dépasse-t-il la tolérance au risque du prospect ? */
+function riskWarning(fund,c){
+  if(!fund || !c) return '';
+  if(!c.riskProfile) return 'Tolérance au risque du prospect non renseignée : complétez sa fiche de qualification avant de proposer ce fonds.';
+  if(RISK_LEVELS.indexOf(fundRisk(fund)) > RISK_LEVELS.indexOf(c.riskProfile)) return 'Ce fonds ('+fundRisk(fund)+', SRRI '+fund.srri+'/7) dépasse la tolérance au risque du prospect ('+c.riskProfile+'). Vérifiez l\u2019adéquation avant de le proposer.';
+  return '';
+}
+function oppWeighted(o){ return Math.round((Number(o.amount)||0)*(Number(o.probability)||0)/100); }
+
+function viewOpportunities(){
+  var all=S.opps.slice(), list=all;
+  if(S.oppPipe!=='all') list=list.filter(function(o){return o.pipeline===S.oppPipe;});
+  if(S.oppStatus==='alertes') list=list.filter(function(o){return oppAlerts(o).length;});
+  else if(S.oppStatus!=='all') list=list.filter(function(o){return o.status===S.oppStatus;});
+  if(S.search){ var q=normText(S.search); list=list.filter(function(o){ var f=fundByCode(o.fundCode); return normText((o.contactName||'')+' '+(f?f.nom:'')).indexOf(q)>=0; }); }
+  var open=all.filter(function(o){return o.status==='ouverte' && (S.oppPipe==='all'||o.pipeline===S.oppPipe);});
+  var nAlert=all.filter(function(o){return oppAlerts(o).length;}).length;
+  var html='<div class="page-head"><div><h2>Opportunités & propositions</h2><p>Chaque opportunité relie un prospect ou un client à un FCP, un montant visé, une échéance et une probabilité.</p></div></div>';
+  html+='<div class="kpi-grid">'+
+    kpiTile('Opportunités ouvertes', open.length, S.oppPipe==='all'?'tous pipelines':OPP_PIPELINES[S.oppPipe])+
+    kpiTile('Montant visé', fmtAmount(open.reduce(function(t,o){return t+(Number(o.amount)||0);},0)), 'opportunités ouvertes')+
+    kpiTile('Prévision pondérée', fmtAmount(open.reduce(function(t,o){return t+oppWeighted(o);},0)), 'montant × probabilité')+
+    kpiTile('À relancer', nAlert, 'sans activité depuis '+OPP_IDLE_DAYS+' j ou échéance dépassée', nAlert?'down':'')+'</div>';
+  html+='<div class="toolbar" style="margin-bottom:8px"><span class="row-sub">Pipeline :</span>'+['all'].concat(Object.keys(OPP_PIPELINES)).map(function(k){ return '<button class="chip'+(S.oppPipe===k?' on':'')+'" data-opp-pipe="'+k+'">'+(k==='all'?'Tous':OPP_PIPELINES[k])+'</button>'; }).join('')+'</div>';
+  html+='<div class="toolbar" style="margin-bottom:14px"><span class="row-sub">Statut :</span>'+[['ouverte','Ouvertes'],['gagnee','Gagnées'],['perdue','Perdues'],['all','Toutes']].map(function(x){ return '<button class="chip'+(S.oppStatus===x[0]?' on':'')+'" data-opp-status="'+x[0]+'">'+x[1]+'</button>'; }).join('')+
+    '<button class="chip warn'+(S.oppStatus==='alertes'?' on':'')+'" data-opp-status="alertes">À relancer ('+nAlert+')</button></div>';
+  if(!S.loaded.opps){ return html+'<div class="card panel">'+emptyState('target','Chargement…','Connexion au stockage partagé.')+'</div>'; }
+  if(!list.length){ return html+'<div class="card">'+emptyState('target','Aucune opportunité ici','Créez une opportunité depuis ce bouton ou depuis la fiche d\u2019un prospect.')+'</div>'; }
+  html+='<div class="card table-wrap"><table><thead><tr><th>Prospect</th><th>FCP proposé</th><th>Pipeline</th><th>Montant visé</th><th>Proba.</th><th>Échéance</th><th>Proposition</th><th>Propriétaire</th></tr></thead><tbody>';
+  list.forEach(function(o){
+    var f=fundByCode(o.fundCode), c=byId(S.contacts,o.contactId), warn=riskWarning(f,c), al=oppAlerts(o);
+    html+='<tr data-open-opp="'+o._id+'">'+
+      '<td><div class="row-name">'+esc(c?contactDisplayName(c):(o.contactName||'—'))+'</div><div class="row-sub">'+(o.status!=='ouverte'?'<span class="badge '+(o.status==='gagnee'?'badge-success':'badge-muted')+'">'+OPP_STATUS[o.status]+'</span> ':'')+al.map(function(x){return '<span class="badge '+x.cls+'">'+x.t+'</span>';}).join(' ')+'</div></td>'+
+      '<td>'+(f?esc(f.nom.replace(/^FCP SOAGA /,'')):'—')+(warn&&c&&c.riskProfile?' <span class="badge badge-critical" title="'+esc(warn)+'">Risque > profil</span>':'')+'<div class="row-sub">'+(f?esc(f.categorie)+' · '+fundRisk(f):'')+'</div></td>'+
+      '<td class="row-sub">'+esc((OPP_PIPELINES[o.pipeline]||'').split(' (')[0])+'</td>'+
+      '<td class="mono">'+fmtAmount(o.amount)+'<div class="row-sub">pondéré '+fmtAmount(oppWeighted(o))+'</div></td>'+
+      '<td class="mono">'+(o.probability||0)+' %</td>'+
+      '<td class="mono'+(al.some(function(x){return x.t==='Échéance dépassée';})?' overdue':'')+'">'+fmtDate(o.dueDate)+'</td>'+
+      '<td><span class="badge '+(o.proposalStatus==='acceptee'?'badge-success':o.proposalStatus==='refusee'?'badge-critical':o.proposalStatus==='a_preparer'?'badge-muted':'badge-navy')+'">'+(PROPOSAL_STATUS[o.proposalStatus]||'—')+'</span>'+(o.proposalSentAt?'<div class="row-sub">'+fmtDate(o.proposalSentAt)+(o.proposalChannel?' · '+esc(o.proposalChannel):'')+'</div>':'')+'</td>'+
+      '<td>'+ownerChip(o.ownerId)+'</td></tr>';
+  });
+  html+='</tbody></table></div>';
+  return html;
+}
+
+function drawerOpps(c){
+  var mine=S.opps.filter(function(o){return o.contactId===c._id;});
+  var html='<div class="section-title">Opportunités ('+mine.length+') <button class="btn btn-sm btn-ghost" style="float:right;margin-top:-6px" data-new-opp="'+c._id+'">+ Nouvelle</button></div>';
+  if(!mine.length) return html+'<div class="row-sub" style="margin:0 0 12px">Aucune opportunité pour cette fiche.</div>';
+  html+='<ul class="fund-sugg">'+mine.map(function(o){
+    var f=fundByCode(o.fundCode), al=oppAlerts(o);
+    return '<li data-open-opp="'+o._id+'" style="cursor:pointer"><span><b>'+(f?esc(f.nom.replace(/^FCP SOAGA /,'')):'FCP ?')+'</b> <span class="row-sub">· '+fmtAmount(o.amount)+' · '+(o.probability||0)+' % · '+(o.status==='ouverte'?(PROPOSAL_STATUS[o.proposalStatus]||''):OPP_STATUS[o.status])+'</span>'+(al.length?' '+al.map(function(x){return '<span class="badge '+x.cls+'">'+x.t+'</span>';}).join(' '):'')+'</span><span class="row-sub mono">'+fmtDate(o.dueDate)+'</span></li>';
+  }).join('')+'</ul>';
+  return html;
+}
+
+function fundOptions(sel){
+  return '<option value="">— Choisir un FCP —</option>'+FUNDS.list.map(function(f){ return '<option value="'+esc(f.code)+'"'+(f.code===sel?' selected':'')+'>'+esc(f.nom)+' — '+fundRisk(f)+' (SRRI '+f.srri+'/7)</option>'; }).join('');
+}
+function toDateInput(iso){ if(!iso) return ''; var d=new Date(iso); if(isNaN(d)) return ''; return d.toISOString().slice(0,10); }
+
+function modalOpp(oppId,contactId){
+  var o=oppId?byId(S.opps,oppId):null;
+  var cid=o?o.contactId:contactId, c=cid?byId(S.contacts,cid):null;
+  var leads=activeContacts().filter(function(x){return x.stage!=='perdu';});
+  var sugg=c?fundsForProfile(c):[];
+  var defFund=o?o.fundCode:(sugg[0]?sugg[0].code:'');
+  var due=o?toDateInput(o.dueDate):toDateInput(new Date(Date.now()+30*86400000).toISOString());
+  var closed=o && o.status!=='ouverte';
+  var body=(closed?'<div class="notice '+(o.status==='gagnee'?'info':'warn')+'">Opportunité <b>'+OPP_STATUS[o.status].toLowerCase()+'</b> le '+fmtDate(o.closedAt)+(o.lostReason?' — motif : '+esc(o.lostReason):'')+'.</div>':'')+
+    '<div class="field"><label>Prospect / client *</label>'+(c&&(o||contactId)?'<input value="'+esc(contactDisplayName(c))+'" disabled><input type="hidden" id="o-contact" value="'+c._id+'">'
+      :'<select id="o-contact"><option value="">— Choisir —</option>'+leads.map(function(x){return '<option value="'+x._id+'">'+esc(contactDisplayName(x))+(x.company?' · '+esc(x.company):'')+'</option>';}).join('')+'</select>')+'</div>'+
+    '<div class="field-row"><div class="field"><label>Pipeline *</label><select id="o-pipe">'+Object.keys(OPP_PIPELINES).map(function(k){return '<option value="'+k+'"'+(((o&&o.pipeline)||defaultPipeline(c))===k?' selected':'')+'>'+OPP_PIPELINES[k]+'</option>';}).join('')+'</select></div>'+
+      '<div class="field"><label>Échéance *</label><input type="date" id="o-due" value="'+due+'"></div></div>'+
+    '<div class="field"><label>FCP proposé *'+(sugg.length&&!o?' <span class="mini">pré-sélection selon le profil du prospect</span>':'')+'</label><select id="o-fund">'+fundOptions(defFund)+'</select></div>'+
+    '<div id="o-warn"></div>'+
+    '<div class="field-row"><div class="field"><label>Montant visé (FCFA) *</label><input type="number" min="0" step="50000" id="o-amount" value="'+((o&&o.amount)||(c&&c.plannedAmount)||'')+'"></div>'+
+      '<div class="field"><label>Probabilité (%)</label><input type="number" min="0" max="100" step="5" id="o-prob" value="'+(o?(o.probability||0):30)+'"></div></div>'+
+    '<div class="field"><label>Horizon de placement</label><select id="o-horizon"><option value="">—</option>'+QUALIF_FIELDS[1].options.map(function(h){return '<option'+(((o&&o.horizon)||(c&&c.horizon))===h?' selected':'')+'>'+esc(h)+'</option>';}).join('')+'</select></div>';
+  if(o){
+    body+='<div class="section-title" style="margin-top:6px">Proposition commerciale</div>'+
+      '<div class="field-row"><div class="field"><label>Statut</label><select id="o-pstatus">'+Object.keys(PROPOSAL_STATUS).map(function(k){return '<option value="'+k+'"'+(o.proposalStatus===k?' selected':'')+'>'+PROPOSAL_STATUS[k]+'</option>';}).join('')+'</select></div>'+
+      '<div class="field"><label>Canal d\u2019envoi</label><select id="o-pchannel"><option value="">—</option>'+PROPOSAL_CHANNELS.map(function(x){return '<option'+(o.proposalChannel===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div></div>'+
+      '<div class="row-sub" style="margin:-4px 0 10px">Passer en « Envoyée » fait avancer le prospect à l\u2019étape « Proposition FCP ». <button class="linkish" id="o-print">Aperçu / PDF de la proposition</button></div>';
+  }
+  body+='<div class="field"><label>Notes</label><textarea id="o-notes" placeholder="Contexte, objections, prochaine action…">'+esc((o&&o.notes)||'')+'</textarea></div>';
+  var foot='<button class="btn btn-ghost" id="modal-cancel">Annuler</button>';
+  if(o && !closed) foot='<button class="btn btn-ghost" id="o-lost">Perdue</button><button class="btn btn-ghost" id="o-won">Gagnée</button>'+foot;
+  foot+='<button class="btn btn-accent" id="o-save">'+(o?'Enregistrer':'Créer l\u2019opportunité')+'</button>';
+  openModal(o?'Opportunité — '+esc(c?contactDisplayName(c):(o.contactName||'')):'Nouvelle opportunité', body, foot);
+  document.getElementById('modal-cancel').onclick=closeModal;
+  document.getElementById('modal-close').onclick=closeModal;
+  function curContact(){ var v=document.getElementById('o-contact').value; return v?byId(S.contacts,v):null; }
+  function refreshWarn(){
+    var f=fundByCode(document.getElementById('o-fund').value), w=riskWarning(f,curContact());
+    document.getElementById('o-warn').innerHTML = w?'<div class="notice '+(curContact()&&curContact().riskProfile?'crit':'warn')+'"><b>Adéquation au profil.</b> '+esc(w)+'</div>':'';
+  }
+  document.getElementById('o-fund').addEventListener('change',refreshWarn);
+  var cs=document.getElementById('o-contact'); if(cs.tagName==='SELECT') cs.addEventListener('change',function(){
+    var cc=curContact(); if(!cc) return refreshWarn();
+    document.getElementById('o-pipe').value=defaultPipeline(cc);
+    if(cc.plannedAmount && !document.getElementById('o-amount').value) document.getElementById('o-amount').value=cc.plannedAmount;
+    if(cc.horizon) document.getElementById('o-horizon').value=cc.horizon;
+    var sg=fundsForProfile(cc); if(sg[0] && !document.getElementById('o-fund').value) document.getElementById('o-fund').value=sg[0].code;
+    refreshWarn();
+  });
+  refreshWarn();
+  var pr=document.getElementById('o-print'); if(pr) pr.onclick=function(){ printProposal(o, readForm()); };
+  function readForm(){
+    return {contactId:document.getElementById('o-contact').value, pipeline:document.getElementById('o-pipe').value,
+      dueDate:document.getElementById('o-due').value?new Date(document.getElementById('o-due').value+'T12:00:00').toISOString():null,
+      fundCode:document.getElementById('o-fund').value, amount:Number(document.getElementById('o-amount').value)||0,
+      probability:Math.max(0,Math.min(100,Number(document.getElementById('o-prob').value)||0)), horizon:document.getElementById('o-horizon').value||null,
+      notes:document.getElementById('o-notes').value.trim(),
+      proposalStatus:o?document.getElementById('o-pstatus').value:'a_preparer', proposalChannel:o?(document.getElementById('o-pchannel').value||null):null};
+  }
+  document.getElementById('o-save').onclick=function(){
+    var d=readForm();
+    if(!d.contactId||!d.fundCode||!d.amount||!d.dueDate){ toast('Prospect, FCP, montant visé et échéance sont requis.'); return; }
+    if(!writeCheck()) return;
+    var cc=byId(S.contacts,d.contactId), now=nowISO(), f=fundByCode(d.fundCode);
+    d.contactName=cc?contactDisplayName(cc):''; d.lastActivityAt=now; d.updatedAt=now;
+    var label=d.contactName+' — '+(f?f.nom:'');
+    if(!o){
+      Object.assign(d,{status:'ouverte', ownerId:(cc&&cc.ownerId)||(S.me&&S.me.id)||null, createdBy:(S.me&&S.me.id)||null, createdAt:now});
+      S.db.collection('opportunities').add(d).then(function(ref){ toast('Opportunité créée.'); logAudit('opportunity', ref.id, label, 'create', null); closeModal(); }).catch(function(e){ toast('Erreur : '+e.message); });
+      return;
+    }
+    var labels={pipeline:'Pipeline',dueDate:'Échéance',fundCode:'FCP proposé',amount:'Montant visé',probability:'Probabilité',horizon:'Horizon',notes:'Notes',proposalStatus:'Proposition',proposalChannel:'Canal d\u2019envoi'};
+    var fmt=function(k,v){ return k==='amount'?fmtAmount(v):k==='probability'?(v||0)+' %':k==='dueDate'?fmtDate(v):k==='fundCode'?((fundByCode(v)||{}).nom||'—'):k==='pipeline'?(OPP_PIPELINES[v]||'—'):k==='proposalStatus'?(PROPOSAL_STATUS[v]||'—'):(v||'—'); };
+    var changes=Object.keys(labels).filter(function(k){ var a=o[k], b=d[k]; if(k==='dueDate') return toDateInput(a)!==toDateInput(b); return String(a==null?'':a)!==String(b==null?'':b); })
+      .map(function(k){ return {field:k, fieldLabel:labels[k], from:fmt(k,o[k]), to:fmt(k,d[k])}; });
+    if(!changes.length){ toast('Aucune modification à enregistrer.'); return; }
+    var patch={}; changes.forEach(function(ch){ patch[ch.field]=d[ch.field]; }); patch.lastActivityAt=now; patch.updatedAt=now; patch.contactName=d.contactName;
+    var sent = d.proposalStatus!==o.proposalStatus && d.proposalStatus==='envoyee';
+    if(sent) patch.proposalSentAt=now;
+    S.db.collection('opportunities').doc(o._id).update(patch).then(function(){
+      toast('Opportunité mise à jour.'); logAudit('opportunity', o._id, label, 'update', changes); closeModal();
+      /* §5 : passage automatique en « Proposition FCP » à l'envoi */
+      if(sent && cc && STAGES.map(function(x){return x.id;}).indexOf(cc.stage) < STAGES.map(function(x){return x.id;}).indexOf('proposition') && cc.stage!=='perdu') moveStage(cc._id,'proposition');
+    }).catch(function(e){ toast('Erreur : '+e.message); });
+  };
+  var won=document.getElementById('o-won'); if(won) won.onclick=function(){ closeOpp(o,'gagnee'); };
+  var lost=document.getElementById('o-lost'); if(lost) lost.onclick=function(){ modalOppLost(o); };
+}
+function closeOpp(o,status,reason,comment){
+  if(!writeCheck()) return;
+  var now=nowISO(), c=byId(S.contacts,o.contactId), f=fundByCode(o.fundCode), label=(o.contactName||'')+' — '+(f?f.nom:'');
+  var patch={status:status, closedAt:now, updatedAt:now, lastActivityAt:now};
+  var changes=[{field:'status',fieldLabel:'Statut',from:OPP_STATUS[o.status],to:OPP_STATUS[status]}];
+  if(status==='gagnee'){ patch.proposalStatus='acceptee'; patch.probability=100; }
+  if(status==='perdue'){ patch.lostReason=reason; patch.lostComment=comment||''; changes.push({field:'lostReason',fieldLabel:'Motif de perte',from:'—',to:reason}); }
+  S.db.collection('opportunities').doc(o._id).update(patch).then(function(){
+    logAudit('opportunity', o._id, label, 'update', changes); closeModal();
+    if(status!=='gagnee'){ toast('Opportunité perdue.'); return; }
+    /* M3.3 : gagnée → demande de souscription (validée ensuite dans VALORIX) */
+    toast('Opportunité gagnée : demande de souscription créée.');
+    var title='Demande de souscription à saisir dans VALORIX — '+(f?f.nom:'FCP')+' · '+fmtAmount(o.amount);
+    S.db.collection('tasks').add({title:title, type:'tache', dueDate:now, contactId:o.contactId, status:'a_faire',
+      notes:'Créée automatiquement : opportunité gagnée. Vérifier le dossier KYC et la réception du paiement avant validation dans VALORIX.',
+      assigneeId:o.ownerId||null, createdBy:(S.me&&S.me.id)||null, createdAt:now}).then(function(ref){ logAudit('task', ref.id, title, 'create', null); });
+    var ids=STAGES.map(function(x){return x.id;});
+    if(c && c.stage!=='client' && ids.indexOf(c.stage)<ids.indexOf('souscription')) moveStage(c._id,'souscription');
+  }).catch(function(e){ toast('Erreur : '+e.message); });
+}
+function modalOppLost(o){
+  openModal('Opportunité perdue',
+    '<p style="margin:0 0 12px">Le motif est obligatoire. L\u2019opportunité reste consultable dans « Perdues ».</p>'+
+    '<div class="field"><label>Motif de perte *</label><select id="ol-reason"><option value="">— Choisir un motif —</option>'+LOST_REASONS.map(function(r){return '<option>'+esc(r)+'</option>';}).join('')+'</select></div>'+
+    '<div class="field"><label>Commentaire</label><textarea id="ol-comment" rows="3"></textarea></div>',
+    '<button class="btn btn-ghost" id="modal-cancel">Annuler</button><button class="btn btn-accent" id="ol-save">Confirmer</button>');
+  document.getElementById('modal-cancel').onclick=closeModal;
+  document.getElementById('modal-close').onclick=closeModal;
+  document.getElementById('ol-save').onclick=function(){
+    var r=document.getElementById('ol-reason').value; if(!r){ toast('Choisissez un motif de perte.'); return; }
+    closeOpp(o,'perdue',r,document.getElementById('ol-comment').value.trim());
+  };
+}
+/* M2.4 : proposition aux couleurs SOAGA, imprimable / enregistrable en PDF */
+function printProposal(o,d){
+  var c=byId(S.contacts,d.contactId), f=fundByCode(d.fundCode);
+  if(!c||!f){ toast('Choisissez le prospect et le FCP.'); return; }
+  var w=window.open('','_blank');
+  if(!w){ toast('Fenêtre bloquée par le navigateur : autorisez les fenêtres pour imprimer la proposition.'); return; }
+  var logo=new URL('logo-icon.png',location.href).href, who=profileName(o&&o.ownerId)||(S.me&&S.me.name)||'Votre conseiller SOAGA';
+  var row=function(k,v){ return '<tr><th>'+k+'</th><td>'+v+'</td></tr>'; };
+  w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Proposition FCP — '+esc(contactDisplayName(c))+'</title><style>'+
+    'body{font-family:Inter,Arial,sans-serif;color:#111A31;margin:0;padding:36px 48px;font-size:13px;line-height:1.5}'+
+    'header{display:flex;align-items:center;gap:14px;border-bottom:4px solid #990000;padding-bottom:14px;margin-bottom:24px}header img{width:44px;height:44px}'+
+    'header .t{font-weight:700;font-size:20px;color:#990000}header .s{font-size:12px;color:#4A5366}'+
+    'h2{font-size:15px;color:#990000;margin:22px 0 8px}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #E5DCCD;vertical-align:top}th{width:38%;color:#4A5366;font-weight:600}'+
+    '.box{background:#F7E3E0;border-left:4px solid #990000;padding:10px 14px;margin:16px 0}.small{font-size:11px;color:#4A5366}footer{margin-top:34px;font-size:11px;color:#4A5366;border-top:1px solid #E5DCCD;padding-top:10px}'+
+    '@media print{body{padding:18mm}}</style></head><body>'+
+    '<header><img src="'+logo+'" alt=""><div><div class="t">Proposition d\u2019investissement</div><div class="s">SOAGA — Société Ouest Africaine de Gestion d\u2019Actifs · '+new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'})+'</div></div></header>'+
+    '<p>'+esc(contactDisplayName(c))+(c.company?'<br>'+esc(c.company):'')+'</p>'+
+    '<p>Suite à notre échange, nous avons le plaisir de vous proposer le placement suivant, choisi selon vos objectifs'+(c.savingsGoal?' (« '+esc(c.savingsGoal.toLowerCase())+' »)':'')+' et votre profil d\u2019investisseur'+(c.riskProfile?' <b>'+esc(c.riskProfile.toLowerCase())+'</b>':'')+'.</p>'+
+    '<h2>Votre placement</h2><table>'+row('Fonds proposé','<b>'+esc(f.nom)+'</b> ('+esc(f.categorie)+')')+row('Montant envisagé','<b>'+fmtAmount(d.amount)+'</b>')+row('Horizon de placement',esc(d.horizon||((f.horizon||'')+' ans minimum')))+'</table>'+
+    '<h2>Le fonds en bref</h2><table>'+row('Objectif',esc(f.objectif||f.description||'—'))+row('Valeur liquidative',fmtVl(f.vl)+' <span class="small">au '+fmtDate(FUNDS.date)+'</span>')+row('Performance depuis le 1er janvier',fmtPct(f.ytd))+row('Performance depuis l\u2019origine',fmtPct(f.perfOrigine))+
+      row('Niveau de risque (SRRI)',f.srri+' / 7 — profil '+fundRisk(f).toLowerCase())+row('Horizon conseillé',(f.horizon||'—')+' an(s) minimum')+row('Souscription minimale',esc(f.minimum||'—'))+
+      row('Frais','Souscription '+esc(f.fraisSouscription||'—')+' · rachat '+esc(f.fraisRachat||'—')+' · gestion '+esc(f.fraisGestion||'—'))+row('Agrément',esc(f.agrement||'—'))+'</table>'+
+    '<div class="box">Avant de souscrire, prenez connaissance du Document d\u2019Information Clé pour l\u2019Investisseur (DICI) et du prospectus du fonds : '+esc(f.url||'soaga.net')+'</div>'+
+    '<p class="small">Les performances passées ne préjugent pas des performances futures. La valeur des parts peut varier à la hausse comme à la baisse ; le capital investi n\u2019est pas garanti. Cette proposition ne constitue pas un bulletin de souscription : la souscription est validée par SOAGA après vérification de votre dossier.</p>'+
+    '<p>Votre conseiller : <b>'+esc(who)+'</b></p>'+
+    '<footer>SOAGA · 232 avenue Jean-Paul II, lot n°87, villa n°3, Cotonou · serviceclient@soaga.net · soaga.net</footer>'+
+    '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>');
+  w.document.close();
+}
+
 /* ===================== view: reports ===================== */
 function viewReports(){
   var owners=uniqueOwners();
@@ -1909,6 +2145,7 @@ function render(){
     case 'pipeline': html=viewPipeline(); break;
     case 'clients': html=viewClients(); break;
     case 'catalogue': html=viewCatalogue(); break;
+    case 'opportunities': html=viewOpportunities(); break;
     case 'activities': html=viewActivities(); break;
     case 'tickets': html=viewTickets(); break;
     case 'campaigns': html=viewCampaigns(); break;
@@ -1960,7 +2197,8 @@ function renderDrawer(){
   d.innerHTML=html;
 }
 function drawerJournal(c){
-  var items=S.audit.filter(function(a){return a.entityType==='contact' && a.entityId===c._id;});
+  var oppIds=S.opps.filter(function(o){return o.contactId===c._id;}).map(function(o){return o._id;});
+  var items=S.audit.filter(function(a){return (a.entityType==='contact' && a.entityId===c._id) || (a.entityType==='opportunity' && oppIds.indexOf(a.entityId)>=0);});
   var html='<div class="section-title">Journal des modifications ('+items.length+')</div>';
   if(!items.length){ html+=emptyState('activities','Aucune action enregistrée','Les créations, modifications et suppressions liées à cette fiche apparaîtront ici, avec l\'auteur et la date.'); return html; }
   html+='<div class="timeline">';
@@ -2007,6 +2245,7 @@ function drawerInfos(c){
         (sug.length?'<ul class="fund-sugg">'+sug.map(function(f){ return '<li><span><b>'+esc(f.nom.replace(/^FCP SOAGA /,''))+'</b> <span class="row-sub">· '+esc(f.categorie)+' · SRRI '+f.srri+'/7 · '+f.horizon+' an'+(f.horizon>1?'s':'')+' min.</span></span><span class="mono row-sub">'+fmtPct(f.ytd)+' YTD</span></li>'; }).join('')+'</ul>'
           :'<div class="row-sub" style="margin:4px 0 12px">Aucun fonds ne correspond à la fois à cette tolérance au risque et à cet horizon.</div>')+'</div>';
     }
+    html+=drawerOpps(c);
     if(miss.length && (c.stage==='nouveau'||c.stage==='a_qualifier')) html+='<div class="row-sub" style="margin:-4px 0 10px">À compléter pour passer en « Qualifié » : '+miss.map(function(f){return f.label.toLowerCase();}).join(', ')+'.</div>';
     html+='<div class="section-title">Parcours</div>';
     html+='<div class="field"><label>Étape du parcours <span class="mini">depuis le '+fmtDate(stageSince(c))+' ('+fmtDays(daysIn(stageSince(c)))+')</span></label><select data-field="stage">'+STAGES.map(function(s){return '<option value="'+s.id+'"'+(c.stage===s.id?' selected':'')+'>'+s.label+'</option>';}).join('')+'</select></div>';
@@ -2433,6 +2672,10 @@ function exportContactsCsv(){
 
 /* ===================== event delegation ===================== */
 document.addEventListener('click',function(e){
+  var oo=e.target.closest('[data-open-opp]'); if(oo){ modalOpp(oo.getAttribute('data-open-opp'),null); return; }
+  var no=e.target.closest('[data-new-opp]'); if(no){ modalOpp(null,no.getAttribute('data-new-opp')); return; }
+  var op=e.target.closest('[data-opp-pipe]'); if(op){ S.oppPipe=op.getAttribute('data-opp-pipe'); render(); return; }
+  var ost=e.target.closest('[data-opp-status]'); if(ost){ S.oppStatus=ost.getAttribute('data-opp-status'); render(); return; }
   var fc=e.target.closest('[data-fund-cat]'); if(fc){ S.fundCat=fc.getAttribute('data-fund-cat'); render(); return; }
   var fr=e.target.closest('[data-fund-risk]'); if(fr){ S.fundRisk=fr.getAttribute('data-fund-risk'); render(); return; }
   var navA=e.target.closest('[data-nav]');
@@ -2445,6 +2688,7 @@ document.addEventListener('click',function(e){
     if(S.route==='dashboard' && !hasFullAccess() && S.myRole==='service_client'){ modalNewTicket(null); return; }
     if(S.route==='dashboard' && !hasFullAccess() && S.myRole==='marketing'){ modalNewCampaign(); return; }
     if(S.route==='activities'){ modalNewTask(null); return; }
+    if(S.route==='opportunities'){ modalOpp(null,null); return; }
     if(S.route==='tickets'){ modalNewTicket(null); return; }
     if(S.route==='campaigns'){ modalNewCampaign(); return; }
     if(S.route==='kb'){ modalNewKbArticle(); return; }
