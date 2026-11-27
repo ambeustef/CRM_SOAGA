@@ -9,7 +9,7 @@ Identité visuelle (couleurs, logo, typographie) conforme à `BRAND.md`, extrait
 Le cahier de besoins couvre un périmètre très large (leads, pipeline, marketing automation, réseaux sociaux, chatbot, WhatsApp Business, service client avec SLA, vision 360°, reporting, intégrations SI, sécurité…). Cette première version se concentre sur le cœur commercial :
 
 - **Leads** — capture, qualification, scoring (froid / tiède / chaud).
-- **Pipeline commercial** — vue Kanban glisser-déposer sur les 8 étapes du cahier (Nouveau lead → À qualifier → Qualifié → Prospect → Opportunité → Client / Perdu / À réactiver).
+- **Parcours prospect FCP** — vue Kanban glisser-déposer sur les étapes du cahier des charges (§5) : Nouveau lead → À qualifier → Qualifié → RDV planifié → RDV réalisé → Proposition FCP → Souscription → Client, plus Perdu (motif obligatoire) et À réactiver. Chaque fiche affiche depuis quand elle est dans son étape et l'historique du temps passé par étape. Les fiches enregistrées avec les anciennes étapes « Prospect » et « Opportunité » s'affichent en « RDV planifié » et « Proposition FCP ».
 - **Clients & partenaires** — fiche 360° : informations, historique des échanges, activités liées, tickets liés.
 - **Activités & tâches** — appels, rendez-vous, relances, avec repérage des échéances en retard.
 - **Tickets & réclamations** — catégorie, priorité, statut, et calcul automatique du respect du SLA (4h / 24h / 72h / 5j selon la priorité).

@@ -288,6 +288,12 @@ tbody tr:hover{background:var(--surface-2)}
 .kcard.dragging{opacity:.4}
 .kcard .nm{font-weight:600;font-size:13px}
 .kcard .co{font-size:11.5px;color:var(--text-faint);margin-top:1px}
+.kcard .since{margin-top:6px;font-size:11px;color:var(--text-faint)}
+.field label .mini{font-weight:500;color:var(--text-faint)}
+.kcard .lost{margin-top:6px;font-size:11.5px;color:var(--terracotta)}
+.stage-hist{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}
+.stage-hist li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--border)}
+.stage-hist li span:last-child{color:var(--text-faint);white-space:nowrap}
 .kcard .meta{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
 .kcard .amt{font-family:"Roboto Mono",monospace;font-size:11.5px;color:var(--text-muted);font-weight:600}
 
@@ -440,12 +446,22 @@ var STAGES = [
   {id:'nouveau',label:'Nouveau lead',short:'Nouveau'},
   {id:'a_qualifier',label:'À qualifier',short:'À qualifier'},
   {id:'qualifie',label:'Qualifié',short:'Qualifié'},
-  {id:'prospect',label:'Prospect',short:'Prospect'},
-  {id:'opportunite',label:'Opportunité',short:'Opportunité'},
+  {id:'rdv_planifie',label:'RDV planifié',short:'RDV planifié'},
+  {id:'rdv_realise',label:'RDV réalisé',short:'RDV réalisé'},
+  {id:'proposition',label:'Proposition FCP',short:'Proposition'},
+  {id:'souscription',label:'Souscription',short:'Souscription'},
   {id:'client',label:'Client',short:'Client'},
   {id:'perdu',label:'Perdu',short:'Perdu'},
   {id:'a_reactiver',label:'À réactiver',short:'À réactiver'}
 ];
+/* Parcours prospect FCP (cahier des charges §5). Anciennes étapes → nouvelles. */
+var LEGACY_STAGES = {prospect:'rdv_planifie', opportunite:'proposition'};
+/* Étapes « en cours » dont le montant compte dans la valeur du pipeline */
+var PIPELINE_STAGES = ['rdv_planifie','rdv_realise','proposition','souscription'];
+var LOST_REASONS = ['Rendement jugé insuffisant','Besoin de liquidité','Injoignable','Offre concurrente','Délai / pas le bon moment','Montant insuffisant','Autre'];
+function stageSince(c){ return c.stageSince || c.createdAt || null; }
+function daysIn(iso){ if(!iso) return null; var d=(Date.now()-new Date(iso).getTime())/86400000; return isNaN(d)?null:Math.max(0,Math.floor(d)); }
+function fmtDays(n){ if(n===null) return '—'; if(n===0) return 'aujourd\u2019hui'; return n+' j'; }
 var STAGE_MAP = {}; STAGES.forEach(function(s){STAGE_MAP[s.id]=s;});
 var LEAD_STAGES = ['nouveau','a_qualifier','qualifie'];
 var SOURCES = ['Site web','Référence client','Réseaux sociaux','Salon / événement','Campagne marketing','Appel entrant','WhatsApp','Partenaire','Autre'];
@@ -867,7 +883,7 @@ function activeContacts(){ return S.contacts.filter(function(c){return !c.isPart
 function isOpenStage(stage){ return stage!=='perdu' && stage!=='client'; }
 function pipelineValue(){
   return activeContacts().filter(function(c){
-    return (c.stage==='prospect'||c.stage==='opportunite') && isOpenStage(c.stage);
+    return PIPELINE_STAGES.indexOf(c.stage)>=0;
   }).reduce(function(s,c){return s+(Number(c.amount)||0);},0);
 }
 function conversionRate(){
@@ -987,7 +1003,7 @@ function renderUnavailableBanner(){
 
 function subscribeAll(){
   S.db.collection('contacts').orderBy('createdAt','desc').onSnapshot(function(snap){
-    S.contacts = snap.docs.map(function(d){ var o=Object.assign({_id:d.id}, d.data()); return o; });
+    S.contacts = snap.docs.map(function(d){ var o=Object.assign({_id:d.id}, d.data()); if(LEGACY_STAGES[o.stage]) o.stage=LEGACY_STAGES[o.stage]; return o; });
     S.loaded.contacts = true;
     var owners = S.contacts.map(function(c){return c.ownerId;}).concat(S.contacts.map(function(c){return c.createdBy;}));
     ensureProfiles(owners, render);
@@ -1242,7 +1258,7 @@ function pFunnel(list,title){
   var html='<div class="card panel rise" style="--i:'+(DB.i++)+'"><h3>'+title+' <span class="mini">'+list.length+' fiche'+(list.length>1?'s':'')+'</span></h3>';
   STAGES.forEach(function(s,k){
     var n=list.filter(function(c){return c.stage===s.id;}).length;
-    var cls=(s.id==='opportunite'||s.id==='client')?' accent':(s.id==='perdu'||s.id==='a_reactiver')?' terra':'';
+    var cls=(s.id==='proposition'||s.id==='souscription'||s.id==='client')?' accent':(s.id==='perdu'||s.id==='a_reactiver')?' terra':'';
     html+='<div class="funnel-row"><div class="lbl">'+s.label+'</div><div class="track"><div class="fill'+cls+'" style="width:'+Math.round(n/max*100)+'%;--i:'+k+'"></div></div><div class="n">'+n+'</div></div>';
   });
   return html+'</div>';
@@ -1480,6 +1496,8 @@ function viewPipeline(){
         '<div class="nm">'+esc(c.name)+'</div>'+
         (c.company?'<div class="co">'+esc(c.company)+'</div>':'')+
         '<div class="meta">'+scorePill(c.score)+(c.amount?'<span class="amt">'+fmtAmount(c.amount)+'</span>':'<span></span>')+'</div>'+
+        (s.id==='perdu'&&c.lostReason?'<div class="lost">Motif : '+esc(c.lostReason)+'</div>':'')+
+        '<div class="since" title="Dans cette étape depuis le '+fmtDate(stageSince(c))+'">Depuis '+fmtDays(daysIn(stageSince(c)))+'</div>'+
         '</div>';
     });
     html+='</div></div>';
@@ -1678,15 +1696,15 @@ function viewReports(){
   html+=kpiTile('CSAT moyen', csatR!==null? csatR+' / 5' : '—', 'satisfaction client');
   html+='</div>';
 
-  html+='<div class="card panel"><h3>Prévisions par propriétaire <span class="mini">valeur du pipeline ouvert (prospect + opportunité)</span></h3>';
+  html+='<div class="card panel"><h3>Prévisions par propriétaire <span class="mini">valeur du pipeline ouvert (du RDV planifié à la souscription)</span></h3>';
   var byOwner={};
-  activeContacts().filter(function(c){ return (c.stage==='prospect'||c.stage==='opportunite'); }).forEach(function(c){
+  activeContacts().filter(function(c){ return PIPELINE_STAGES.indexOf(c.stage)>=0; }).forEach(function(c){
     var k=c.ownerId||'__none__';
     byOwner[k]=byOwner[k]||{count:0,amount:0};
     byOwner[k].count++; byOwner[k].amount+=Number(c.amount)||0;
   });
   var rows=Object.keys(byOwner).map(function(k){return {owner:k,count:byOwner[k].count,amount:byOwner[k].amount};}).sort(function(a,b){return b.amount-a.amount;});
-  if(!rows.length){ html+=emptyState('reports','Aucune opportunité ouverte','Le pipeline prospect/opportunité est vide.'); }
+  if(!rows.length){ html+=emptyState('reports','Aucune opportunité ouverte','Aucun prospect entre le RDV planifié et la souscription.'); }
   else {
     html+='<div class="table-wrap"><table><thead><tr><th>Propriétaire</th><th>Opportunités</th><th>Valeur</th></tr></thead><tbody>';
     rows.forEach(function(r){
@@ -1822,7 +1840,15 @@ function drawerInfos(c){
 
   if(!c.isPartner){
     html+='<div class="section-title">Qualification</div>';
-    html+='<div class="field"><label>Étape du parcours</label><select data-field="stage">'+STAGES.map(function(s){return '<option value="'+s.id+'"'+(c.stage===s.id?' selected':'')+'>'+s.label+'</option>';}).join('')+'</select></div>';
+    html+='<div class="field"><label>Étape du parcours <span class="mini">depuis le '+fmtDate(stageSince(c))+' ('+fmtDays(daysIn(stageSince(c)))+')</span></label><select data-field="stage">'+STAGES.map(function(s){return '<option value="'+s.id+'"'+(c.stage===s.id?' selected':'')+'>'+s.label+'</option>';}).join('')+'</select></div>';
+    if(c.stage==='perdu' && c.lostReason) html+='<div class="kv"><div class="k">Motif de perte</div><div class="v">'+esc(c.lostReason)+(c.lostComment?' — '+esc(c.lostComment):'')+'</div></div>';
+    var hist=(c.stageHistory||[]).slice().reverse();
+    if(hist.length){
+      html+='<div class="field"><label>Temps passé par étape</label><ul class="stage-hist">'+hist.map(function(h){
+        var lab=STAGE_MAP[LEGACY_STAGES[h.stage]||h.stage]; var d=h.from&&h.to?Math.max(0,Math.floor((new Date(h.to)-new Date(h.from))/86400000)):null;
+        return '<li><span>'+(lab?lab.label:esc(h.stage))+'</span><span>'+fmtDate(h.from)+' → '+fmtDate(h.to)+' · '+(d===null?'—':d+' j')+'</span></li>';
+      }).join('')+'</ul></div>';
+    }
     html+='<div class="field-row">';
     html+='<div class="field"><label>Score ('+scoreLabel(c.score||0)+')</label><input type="range" min="0" max="100" step="5" data-field="score" value="'+(c.score||0)+'"></div>';
     html+='</div>';
@@ -1938,7 +1964,7 @@ function modalNewContact(){
     '<div class="field"><label>Téléphone</label><input id="f-phone" placeholder="+221 77 000 00 00"></div></div>'+
     '<div class="field"><label>Type de fiche</label><select id="f-ispartner"><option value="0">Lead / prospect</option><option value="1"'+(defaultPartner?' selected':'')+'>Partenaire</option></select></div>'+
     '<div id="f-stage-wrap" class="field-row"><div class="field"><label>Source</label><select id="f-source">'+SOURCES.map(function(s){return '<option>'+s+'</option>';}).join('')+'</select></div>'+
-    '<div class="field"><label>Étape</label><select id="f-stage">'+STAGES.filter(function(s){return s.id!=='client';}).map(function(s){return '<option value="'+s.id+'">'+s.label+'</option>';}).join('')+'</select></div></div>'+
+    '<div class="field"><label>Étape</label><select id="f-stage">'+STAGES.filter(function(s){return s.id!=='client'&&s.id!=='perdu';}).map(function(s){return '<option value="'+s.id+'">'+s.label+'</option>';}).join('')+'</select></div></div>'+
     '<div class="field"><label>Notes</label><textarea id="f-notes" placeholder="Contexte, besoin exprimé…"></textarea></div>'+
     '<div class="field"><label>Consentement de contact recueilli</label>'+consentChecks('data-new-consent',null)+'</div>'+
     '<div id="f-dups"></div>';
@@ -1971,7 +1997,7 @@ function modalNewContact(){
       source:document.getElementById('f-source').value, score:isPartner?null:20, amount:0, probability:0,
       notes:document.getElementById('f-notes').value.trim(),
       ownerId:(S.me&&S.me.id)||null, createdBy:(S.me&&S.me.id)||null,
-      createdAt:nowISO(), updatedAt:nowISO()
+      createdAt:nowISO(), updatedAt:nowISO(), stageSince:nowISO()
     };
     if(Object.keys(newConsent).some(function(k){return newConsent[k];})) data.consent=Object.assign({date:nowISO(), origin:'Saisie manuelle'}, newConsent);
     S.db.collection('contacts').add(data).then(function(ref){
@@ -2133,15 +2159,39 @@ function toggleTask(t){
     logAudit('task', t._id, t.title, 'update', [{field:'status',fieldLabel:'Statut',from:TASK_STATUS_LABELS[t.status]||t.status,to:TASK_STATUS_LABELS[newStatus]||newStatus}]);
   }).catch(function(e){ toast('Erreur : '+e.message); });
 }
-function moveStage(contactId,newStage){
+function moveStage(contactId,newStage,lost){
   if(!writeCheck()) return;
   var c=byId(S.contacts,contactId);
   if(c && c.stage===newStage) return;
+  /* Perdu : motif obligatoire (cahier des charges §5, M3.3) */
+  if(newStage==='perdu' && !lost){ modalLostReason(contactId); return; }
   var oldStage = c? c.stage : null;
-  S.db.collection('contacts').doc(contactId).update({stage:newStage, updatedAt:nowISO()}).then(function(){
+  var now=nowISO();
+  var patch={stage:newStage, stageSince:now, updatedAt:now};
+  if(c && oldStage){ patch.stageHistory=(c.stageHistory||[]).concat([{stage:oldStage, from:stageSince(c), to:now}]); }
+  var changes=[{field:'stage',fieldLabel:'Étape',from:(oldStage&&STAGE_MAP[oldStage])?STAGE_MAP[oldStage].label:'—',to:STAGE_MAP[newStage].label}];
+  if(lost){ patch.lostReason=lost.reason; patch.lostComment=lost.comment||''; changes.push({field:'lostReason',fieldLabel:'Motif de perte',from:(c&&c.lostReason)||'—',to:lost.reason}); }
+  S.db.collection('contacts').doc(contactId).update(patch).then(function(){
     toast('Étape mise à jour : '+STAGE_MAP[newStage].label);
-    logAudit('contact', contactId, c?c.name:contactId, 'update', [{field:'stage',fieldLabel:'Étape',from:(oldStage&&STAGE_MAP[oldStage])?STAGE_MAP[oldStage].label:'—',to:STAGE_MAP[newStage].label}]);
+    logAudit('contact', contactId, c?c.name:contactId, 'update', changes);
   }).catch(function(e){ toast('Erreur : '+e.message); });
+}
+function modalLostReason(contactId){
+  var c=byId(S.contacts,contactId);
+  openModal('Passer en « Perdu »',
+    '<p style="margin:0 0 12px">Indiquez pourquoi <b>'+esc(c?c.name:'')+'</b> n\u2019a pas souscrit. La fiche n\u2019est pas supprimée : elle pourra passer en « À réactiver ».</p>'+
+    '<div class="field"><label>Motif de perte *</label><select id="lost-reason"><option value="">— Choisir un motif —</option>'+LOST_REASONS.map(function(r){return '<option>'+esc(r)+'</option>';}).join('')+'</select></div>'+
+    '<div class="field"><label>Commentaire</label><textarea id="lost-comment" rows="3" placeholder="Précisions (facultatif)"></textarea></div>',
+    '<button class="btn btn-ghost" id="lost-cancel">Annuler</button><button class="btn btn-accent" id="lost-save">Confirmer</button>');
+  document.getElementById('lost-cancel').onclick=function(){ closeModal(); render(); };
+  document.getElementById('modal-close').onclick=function(){ closeModal(); render(); };
+  document.getElementById('lost-save').onclick=function(){
+    var r=document.getElementById('lost-reason').value;
+    if(!r){ toast('Choisissez un motif de perte.'); return; }
+    var cm=document.getElementById('lost-comment').value.trim();
+    closeModal();
+    moveStage(contactId,'perdu',{reason:r, comment:cm});
+  };
 }
 function launchCampaign(id){
   if(!writeCheck()) return;
