@@ -726,7 +726,66 @@ function auditSub(entry){
 
 /* ===================== doublons, suivi, consentements ===================== */
 var CONSENT_CHANNELS={email:'E-mail',sms:'SMS',whatsapp:'WhatsApp'};
-var UNATTENDED_HOURS=48;
+/* ===================== prise en charge des leads (cahier M1.6, §10.1, §10.2) =====================
+   Délais en minutes ouvrées. Calendrier ouvré : lundi–vendredi, 8 h 00 – 17 h 30, heure de Cotonou (UTC+1).
+   Jours fériés non gérés dans ce prototype (prévus dans l'onglet Paramètres). */
+var WORK = {startMin:8*60, endMin:17*60+30, days:[1,2,3,4,5], utcOffset:1};
+var LEAD_SLA = {hot:30, standard:120, alertAt:0.5};
+var HOT_CHANNELS = ['WhatsApp','Simulateur'];
+function isHotLead(c){ return !!c.rdvRequested || HOT_CHANNELS.indexOf(c.channel)>=0; }
+function leadSlaTarget(c){ return isHotLead(c)?LEAD_SLA.hot:LEAD_SLA.standard; }
+/* minutes ouvrées entre deux instants */
+function businessMinutes(fromIso,toIso){
+  var a=new Date(fromIso).getTime(), b=new Date(toIso).getTime(); if(isNaN(a)||isNaN(b)||b<=a) return 0;
+  var off=WORK.utcOffset*3600000, t=a+off, end=b+off, total=0, guard=0;
+  while(t<end && guard++<4000){
+    var d=new Date(t), day=d.getUTCDay(), dayStart=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());
+    if(WORK.days.indexOf(day)>=0){
+      var ws=dayStart+WORK.startMin*60000, we=dayStart+WORK.endMin*60000;
+      var s0=Math.max(t,ws), e0=Math.min(end,we); if(e0>s0) total+=(e0-s0)/60000;
+    }
+    t=dayStart+86400000;
+  }
+  return Math.round(total);
+}
+function fmtMinutes(m){
+  m=Math.max(0,Math.round(m)); var day=WORK.endMin-WORK.startMin;
+  if(m<60) return m+' min';
+  if(m<day){ var h=Math.floor(m/60), r=m%60; return h+' h'+(r?(' '+(r<10?'0':'')+r):''); }
+  var j=Math.floor(m/day), rh=Math.floor((m-j*day)/60); return j+' j ouvré'+(j>1?'s':'')+(rh?' '+rh+' h':'');
+}
+var _fcIdx={i:null,set:{}};
+/* date de 1re prise en charge : champ enregistré, sinon 1er échange journalisé */
+function firstContactAt(c){
+  if(c.firstContactAt) return c.firstContactAt;
+  if(_fcIdx.i!==S.interactions){ var m={}; S.interactions.forEach(function(x){ if(x.contactId && (!m[x.contactId] || x.createdAt<m[x.contactId])) m[x.contactId]=x.createdAt; }); _fcIdx={i:S.interactions,set:m}; }
+  return _fcIdx.set[c._id]||null;
+}
+/* état : done (pris en charge, dans le délai ou non), ok / alert / late (en attente) ; null si non concerné */
+function leadSla(c){
+  if(c.isPartner || !c.createdAt) return null;
+  var target=leadSlaTarget(c), fc=firstContactAt(c);
+  if(fc){ var took=businessMinutes(c.createdAt,fc); return {state:'done', inTime:took<=target, took:took, target:target}; }
+  if(c.stage!=='nouveau') return null;
+  var el=businessMinutes(c.createdAt,new Date().toISOString());
+  return {state: el>=target?'late':(el>=target*LEAD_SLA.alertAt?'alert':'ok'), elapsed:el, target:target, left:target-el};
+}
+function slaBadge(c,long){
+  var st=leadSla(c); if(!st) return '';
+  if(st.state==='done') return long?'<span class="badge '+(st.inTime?'badge-success':'badge-warning')+'">Pris en charge en '+fmtMinutes(st.took)+(st.inTime?'':' · hors délai')+'</span>':'';
+  if(st.state==='late') return '<span class="badge badge-critical" title="Délai cible : '+fmtMinutes(st.target)+' ouvrées — escaladé au responsable">Hors délai de '+fmtMinutes(st.elapsed-st.target)+'</span>';
+  return '<span class="badge '+(st.state==='alert'?'badge-warning':'badge-navy')+'" title="Délai cible : '+fmtMinutes(st.target)+' ouvrées'+(isHotLead(c)?' (lead chaud)':'')+'">'+(isHotLead(c)?'🔥 ':'')+'Reste '+fmtMinutes(st.left)+'</span>';
+}
+/* KPI du cahier (§8) : leads pris en charge dans le délai / leads reçus, délai moyen de 1re prise en charge */
+function leadSlaStats(list,days){
+  var since=days?Date.now()-days*86400000:0, rec=0, inTime=0, took=[], late=0;
+  list.forEach(function(c){
+    if(c.isPartner || !c.createdAt || new Date(c.createdAt).getTime()<since) return;
+    var st=leadSla(c); if(!st || st.state==='ok' || st.state==='alert') return; /* encore dans le délai : pas encore jugé */
+    rec++; if(st.state==='done'){ took.push(st.took); if(st.inTime) inTime++; } else late++;
+  });
+  return {received:rec, inTime:inTime, rate:rec?Math.round(inTime/rec*100):null, avg:took.length?Math.round(took.reduce(function(a,b){return a+b;},0)/took.length):null, late:late};
+}
 function normText(v){ return String(v||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim(); }
 function normEmail(v){ return String(v||'').trim().toLowerCase(); }
 function normPhone(v){ var d=String(v||'').replace(/\D/g,''); return d.length>=8 ? d.slice(-9) : ''; }
@@ -766,11 +825,11 @@ function hasFollowUp(id){
   return !!_fuIdx.set[id];
 }
 // Lead sans suivi : pas de propriétaire, ou aucun échange ni tâche depuis plus de 48 h
+/* lead sans suivi : sans propriétaire, ou nouveau lead non pris en charge dans le délai cible */
 function isUnattended(c){
   if(c.isPartner || LEAD_STAGES.indexOf(c.stage)<0) return false;
   if(!c.ownerId) return true;
-  if(hasFollowUp(c._id)) return false;
-  return c.createdAt && (Date.now()-new Date(c.createdAt).getTime()) > UNATTENDED_HOURS*3600000;
+  var st=leadSla(c); return !!st && st.state==='late';
 }
 function unattendedLeads(){ return activeContacts().filter(isUnattended); }
 function consentChecks(prefix,consent){
@@ -1333,12 +1392,18 @@ function kConversion(list,label){
   return kpiCard('var(--focus)','reports',label,'<div class="row"><div><div class="val">'+countSpan(c,'pct',c+'%')+'</div><div class="sub">leads → clients</div></div>'+ringGauge(c,'var(--accent)',54)+'</div>');
 }
 function kPipeline(list,label){
-  var amt={prospect:0,opportunite:0};
-  list.forEach(function(c){ if(amt[c.stage]!=null) amt[c.stage]+=Number(c.amount)||0; });
-  var pv=amt.prospect+amt.opportunite, tot=Math.max(1,pv);
-  return kpiCard('var(--gold)','pipeline',label,'<div><div class="val sm">'+countSpan(pv,'amount',fmtAmount(pv))+'</div><div class="sub">prospects et opportunités</div></div>'+
-    '<div class="segbar"><span style="width:'+Math.round(amt.prospect/tot*100)+'%;background:var(--terracotta)"></span><span style="width:'+Math.round(amt.opportunite/tot*100)+'%;background:var(--accent)"></span></div>'+
-    '<div class="seglegend"><span><i style="background:var(--terracotta)"></i>Prospects</span><span><i style="background:var(--accent)"></i>Opportunités</span></div>');
+  var amt={rdv:0,prop:0};
+  list.forEach(function(c){ var v=Number(c.amount)||0; if(c.stage==='rdv_planifie'||c.stage==='rdv_realise') amt.rdv+=v; else if(c.stage==='proposition'||c.stage==='souscription') amt.prop+=v; });
+  var pv=amt.rdv+amt.prop, tot=Math.max(1,pv);
+  return kpiCard('var(--gold)','pipeline',label,'<div><div class="val sm">'+countSpan(pv,'amount',fmtAmount(pv))+'</div><div class="sub">du RDV à la souscription</div></div>'+
+    '<div class="segbar"><span style="width:'+Math.round(amt.rdv/tot*100)+'%;background:var(--terracotta)"></span><span style="width:'+Math.round(amt.prop/tot*100)+'%;background:var(--accent)"></span></div>'+
+    '<div class="seglegend"><span><i style="background:var(--terracotta)"></i>RDV</span><span><i style="background:var(--accent)"></i>Proposition / souscription</span></div>');
+}
+function kLeadSla(list,label){
+  var st=leadSlaStats(list,30), r=st.rate;
+  var tone=r===null?'var(--text-faint)':r>=90?'var(--success)':r>=70?'var(--warning)':'var(--critical)';
+  return kpiCard(tone,'leads',label,'<div class="row"><div><div class="val">'+(r===null?'—':countSpan(r,'pct',r+'%'))+'</div><div class="sub'+(r!==null&&r<90?' warn':'')+'">'+(r===null?'pas encore de leads à évaluer':st.inTime+' / '+st.received+' leads (30 j) · cible > 90 %')+'</div>'+
+    '<div class="sub">délai moyen : '+(st.avg===null?'—':fmtMinutes(st.avg)+' ouvrées')+'</div></div>'+(r===null?'':ringGauge(r,tone,54))+'</div>');
 }
 function kTickets(){
   var open=S.tickets.filter(function(t){return t.status==='ouvert'||t.status==='en_cours';}), ok=0,near=0,late=0;
@@ -1415,10 +1480,10 @@ function pUrgentTickets(){
 }
 function pUnattended(list,title){
   var html='<div class="card panel rise" style="--i:'+(DB.i++)+'"><h3>'+title+' <span class="mini">'+list.length+'</span></h3>';
-  if(!list.length) return html+emptyState('leads','Tous les leads sont suivis','Aucun lead sans propriétaire ni action depuis plus de '+UNATTENDED_HOURS+' h.')+'</div>';
+  if(!list.length) return html+emptyState('leads','Tous les leads sont suivis','Aucun lead sans propriétaire ni hors délai de prise en charge.')+'</div>';
   html+='<div class="mini-list">';
   list.slice(0,6).forEach(function(c,k){
-    html+='<div class="mini-row rise" style="cursor:pointer;--i:'+(k+8)+'" data-open-contact="'+c._id+'"><span class="badge badge-critical">Sans suivi</span><span class="t">'+esc(c.name)+' <span style="color:var(--text-faint)">· '+esc(c.source||'')+' · '+timeAgo(c.createdAt)+'</span></span></div>';
+    html+='<div class="mini-row rise" style="cursor:pointer;--i:'+(k+8)+'" data-open-contact="'+c._id+'">'+(c.ownerId?slaBadge(c):'<span class="badge badge-critical">Sans propriétaire</span>')+'<span class="t">'+esc(contactDisplayName(c))+' <span style="color:var(--text-faint)">· '+esc(c.channel||c.source||'')+' · '+timeAgo(c.createdAt)+'</span></span></div>';
   });
   if(list.length>6) html+='<button class="btn btn-sm btn-ghost" data-goto-unattended>Voir les '+list.length+' leads</button>';
   return html+'</div></div>';
@@ -1494,13 +1559,13 @@ function viewDashboard(){
     '<span class="pill" style="width:180px;top:158px;right:20px;animation-delay:.35s,1.75s"></span></div>';
   html+='<div class="date">'+esc(today)+' <span class="role-tag">Espace '+ROLES[S.myRole]+'</span> <span class="live"><i></i> Données en direct</span></div>';
   html+='<h2>Bonjour'+(nm?' '+esc(nm):'')+'</h2><p>'+summary+'</p>';
-  if(unat.length && role!=='service_client') html+='<button type="button" class="hero-alert" data-goto-unattended>⚠ '+unat.length+' lead'+(unat.length>1?'s':'')+' sans suivi'+(role==='commercial'?' dans votre portefeuille':'')+' — les traiter</button>';
+  if(unat.length && role!=='service_client') html+='<button type="button" class="hero-alert" data-goto-unattended>⚠ '+unat.length+' lead'+(unat.length>1?'s':'')+' hors délai de prise en charge ou sans propriétaire'+(role==='commercial'?' dans votre portefeuille':'')+' — les traiter</button>';
   html+='<div class="actions">'+actions+'</div></section>';
 
   html+='<div class="kpi-grid v2">';
   if(role==='commercial'){
     html+=kLeads(mine,'Mes leads actifs','+'+mine.filter(function(c){ var d=new Date(c.createdAt), n=new Date(); return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear(); }).length+' ce mois-ci');
-    html+=kConversion(mine,'Mon taux de conversion');
+    html+=kLeadSla(mine,'Mes leads pris en charge à temps');
     html+=kPipeline(mine,'Mon pipeline');
     html+=kMyTasks();
     html+='</div>';
@@ -1513,7 +1578,7 @@ function viewDashboard(){
     html+=grid(pCsat(), pBars('Motifs récurrents (tickets)', topCategories(5), ' terra', 'Aucun ticket'));
   } else if(role==='marketing'){
     var all=activeContacts();
-    html+=kLeads(all,'Leads (tous)','+'+newLeadsThisMonth()+' ce mois-ci')+kConversion(all,'Taux de conversion')+kCampaigns()+kConsent()+'</div>';
+    html+=kLeads(all,'Leads (tous)','+'+newLeadsThisMonth()+' ce mois-ci')+kLeadSla(all,'Leads pris en charge à temps')+kCampaigns()+kConsent()+'</div>';
     var src={}; all.forEach(function(c){ var k=c.source||'Autre'; src[k]=(src[k]||0)+1; });
     var srcRows=Object.keys(src).map(function(k){return {label:k,count:src[k]};}).sort(function(a,b){return b.count-a.count;}).slice(0,7);
     var consRows=Object.keys(CONSENT_CHANNELS).map(function(k){ return {label:CONSENT_CHANNELS[k], count:all.filter(function(c){return c.consent&&c.consent[k];}).length}; });
@@ -1521,7 +1586,7 @@ function viewDashboard(){
     html+=grid(pBars('Consentements par canal', consRows, ' accent', 'Aucun consentement'), pFeed(function(a){ return a.entityType==='campaign'||a.entityType==='import'||a.entityType==='contact'; },'Activité marketing'));
   } else {
     var allC=activeContacts();
-    html+=kLeads(allC,'Leads actifs','+'+newLeadsThisMonth()+' ce mois-ci')+kConversion(allC,'Taux de conversion')+kPipeline(allC,'Valeur du pipeline')+kTickets()+'</div>';
+    html+=kLeads(allC,'Leads actifs','+'+newLeadsThisMonth()+' ce mois-ci')+kLeadSla(allC,'Leads pris en charge à temps')+kConversion(allC,'Taux de conversion')+kPipeline(allC,'Valeur du pipeline')+'</div>';
     html+=grid(pFunnel(allC,'Répartition du pipeline'), pFeed(null,'Activité récente'), true);
     html+=grid(pTasks(tasksThisWeek(),'Échéances de la semaine'), pUrgentTickets());
     html+=grid(pCsat(), pBars('Motifs récurrents (tickets)', topCategories(5), ' terra', 'Aucun ticket'));
@@ -1563,15 +1628,16 @@ function viewLeads(){
   }).join('')+'<button class="chip warn'+(S.leadFilter==='unattended'?' on':'')+'" data-lead-filter="unattended">Sans suivi ('+unattendedLeads().length+')</button>'+
   '<button class="btn btn-sm btn-ghost" data-import-leads>'+icon('reports',13)+' Importer (CSV)</button></div></div>';
   var nUn=unattendedLeads().length;
-  if(nUn && S.leadFilter!=='unattended') html+='<div class="notice crit"><b>'+nUn+' lead'+(nUn>1?'s':'')+' sans suivi</b> : sans propriétaire, ou sans échange ni tâche depuis plus de '+UNATTENDED_HOURS+' h. <button class="linkish" data-lead-filter="unattended">Les afficher</button></div>';
+  if(nUn && S.leadFilter!=='unattended') html+='<div class="notice crit"><b>'+nUn+' lead'+(nUn>1?'s':'')+' sans suivi</b> : sans propriétaire, ou non pris en charge dans le délai cible ('+LEAD_SLA.hot+' min ouvrées pour un lead chaud, '+fmtMinutes(LEAD_SLA.standard)+' ouvrées sinon) — escaladé'+(nUn>1?'s':'')+' au responsable. <button class="linkish" data-lead-filter="unattended">Les afficher</button></div>';
 
   if(!S.loaded.contacts){ html+='<div class="card panel">'+emptyState('leads','Chargement…','Connexion au stockage partagé.')+'</div>'; return html; }
   if(!list.length){ html+='<div class="card">'+emptyState('leads','Aucun lead ici','Ajoutez un lead ou changez de filtre.')+'</div>'; return html; }
 
-  html+='<div class="card table-wrap"><table><thead><tr><th>Lead</th><th>Type</th><th>Société</th><th>Canal / source</th><th>Score</th><th>Étape</th><th>Propriétaire</th><th>Créé</th></tr></thead><tbody>';
+  html+='<div class="card table-wrap"><table><thead><tr><th>Lead</th><th>Prise en charge</th><th>Type</th><th>Société</th><th>Canal / source</th><th>Score</th><th>Étape</th><th>Propriétaire</th><th>Créé</th></tr></thead><tbody>';
   list.forEach(function(c){
     html+='<tr data-open-contact="'+c._id+'">'+
-      '<td><div class="row-name">'+esc(contactDisplayName(c))+(isUnattended(c)?' <span class="badge badge-critical">Sans suivi</span>':'')+(hasDuplicate(c)?' <span class="badge badge-warning">Doublon ?</span>':'')+'</div><div class="row-sub">'+esc(c.email||c.phone||'')+'</div></td>'+
+      '<td><div class="row-name">'+esc(contactDisplayName(c))+(!c.ownerId?' <span class="badge badge-critical">Sans propriétaire</span>':'')+(hasDuplicate(c)?' <span class="badge badge-warning">Doublon ?</span>':'')+'</div><div class="row-sub">'+esc(c.email||c.phone||'')+'</div></td>'+
+      '<td>'+(slaBadge(c,true)||'<span class="row-sub">—</span>')+'</td>'+
       '<td class="row-sub">'+(c.leadType&&LEAD_TYPES[c.leadType]?esc(LEAD_TYPES[c.leadType].split(' (')[0]):'—')+'</td>'+
       '<td>'+esc(c.company||'—')+'</td>'+
       '<td>'+(c.channel?'<div class="row-sub">'+esc(c.channel)+'</div>':'')+'<span class="badge badge-navy">'+esc(c.source||'Autre')+'</span></td>'+
@@ -2214,7 +2280,10 @@ function drawerInfos(c){
   var html='';
   var dups=findDuplicates(c,c._id);
   if(dups.length) html+=dupNotice(dups,'Doublon potentiel avec :');
-  if(isUnattended(c)) html+='<div class="notice crit"><b>Lead sans suivi.</b> '+(c.ownerId?'Aucun échange ni tâche depuis plus de '+UNATTENDED_HOURS+' h.':'Aucun propriétaire assigné.')+' Planifiez une action ou journalisez un échange.</div>';
+  var sla=leadSla(c);
+  if(!c.isPartner && !c.ownerId && LEAD_STAGES.indexOf(c.stage)>=0) html+='<div class="notice crit"><b>Aucun propriétaire assigné.</b> Assignez ce lead pour qu\u2019il soit pris en charge.</div>';
+  if(sla && sla.state!=='done') html+='<div class="notice '+(sla.state==='late'?'crit':sla.state==='alert'?'warn':'info')+'"><b>'+(sla.state==='late'?'Délai de prise en charge dépassé de '+fmtMinutes(sla.elapsed-sla.target)+' — escaladé au responsable.':'Prise en charge : reste '+fmtMinutes(sla.left)+' ouvrées.')+'</b> Délai cible '+fmtMinutes(sla.target)+' ouvrées'+(isHotLead(c)?' (lead chaud)':'')+'. Journalisez le 1er appel ou message dans l\u2019onglet Historique : le lead passera en « À qualifier ».</div>';
+  else if(sla && sla.state==='done') html+='<div class="row-sub" style="margin-bottom:10px">'+slaBadge(c,true)+' le '+fmtDateTime(firstContactAt(c))+' (délai cible '+fmtMinutes(sla.target)+' ouvrées)</div>';
   html+='<div class="section-title">Coordonnées</div>';
   html+='<div class="kv">';
   html+='<div class="k">Email</div><div class="v">'+esc(c.email||'—')+'</div>';
@@ -2378,6 +2447,7 @@ function modalNewContact(){
     '<div class="field"><label>Type de lead *</label><select id="f-leadtype">'+Object.keys(LEAD_TYPES).map(function(k){return '<option value="'+k+'">'+LEAD_TYPES[k]+'</option>';}).join('')+'</select></div></div>'+
     '<div id="f-stage-wrap2" class="field-row"><div class="field"><label>Canal d\u2019entrée *</label><select id="f-channel">'+CHANNELS.map(function(x){return '<option'+(x==='Saisie manuelle'?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'</select></div>'+
     '<div class="field"><label>Campagne</label><input id="f-campaign" list="dl-campaigns" placeholder="Aucune"></div>'+campaignDatalist()+'</div>'+
+    '<div class="field" id="f-hot-wrap"><div class="checks"><label><input type="checkbox" id="f-rdvreq"> Lead chaud : RDV demandé ou rappel urgent <span class="row-sub">(prise en charge sous '+LEAD_SLA.hot+' min ouvrées ; WhatsApp et simulateur le sont d\u2019office)</span></label></div></div>'+
     '<div id="f-stage-wrap3" class="field-row"><div class="field"><label>Étape</label><select id="f-stage">'+STAGES.filter(function(s){return s.id!=='client'&&s.id!=='perdu';}).map(function(s){return '<option value="'+s.id+'">'+s.label+'</option>';}).join('')+'</select></div></div>'+
     '<div class="field"><label>Notes</label><textarea id="f-notes" placeholder="Contexte, besoin exprimé…"></textarea></div>'+
     '<div class="field"><label>Consentement de contact recueilli</label>'+consentChecks('data-new-consent',null)+'</div>'+
@@ -2386,9 +2456,9 @@ function modalNewContact(){
     '<button class="btn btn-ghost" id="modal-cancel">Annuler</button><button class="btn btn-accent" id="modal-save">Créer la fiche</button>');
   document.getElementById('f-ispartner').addEventListener('change',function(){
     var v=this.value==='1' ? 'none':'flex';
-    ['f-stage-wrap','f-stage-wrap2','f-stage-wrap3'].forEach(function(id){ document.getElementById(id).style.display=v; });
+    ['f-stage-wrap','f-stage-wrap2','f-stage-wrap3','f-hot-wrap'].forEach(function(id){ document.getElementById(id).style.display=v; });
   });
-  if(defaultPartner) ['f-stage-wrap','f-stage-wrap2','f-stage-wrap3'].forEach(function(id){ document.getElementById(id).style.display='none'; });
+  if(defaultPartner) ['f-stage-wrap','f-stage-wrap2','f-stage-wrap3','f-hot-wrap'].forEach(function(id){ document.getElementById(id).style.display='none'; });
   document.getElementById('modal-cancel').onclick=closeModal;
   document.getElementById('modal-close').onclick=closeModal;
   document.getElementById('modal-save').onclick=function(){
@@ -2422,6 +2492,7 @@ function modalNewContact(){
       data.leadType=document.getElementById('f-leadtype').value;
       data.channel=document.getElementById('f-channel').value;
       data.campaign=document.getElementById('f-campaign').value.trim()||null;
+      if(document.getElementById('f-rdvreq').checked) data.rdvRequested=true;
     }
     if(Object.keys(newConsent).some(function(k){return newConsent[k];})) data.consent=Object.assign({date:nowISO(), origin:'Saisie manuelle'}, newConsent);
     S.db.collection('contacts').add(data).then(function(ref){
@@ -2606,6 +2677,7 @@ function moveStage(contactId,newStage,lost){
   var oldStage = c? c.stage : null;
   var now=nowISO();
   var patch={stage:newStage, stageSince:now, updatedAt:now};
+  if(c && oldStage==='nouveau' && !firstContactAt(c)) patch.firstContactAt=now;
   if(c && oldStage){ patch.stageHistory=(c.stageHistory||[]).concat([{stage:oldStage, from:stageSince(c), to:now}]); }
   var changes=[{field:'stage',fieldLabel:'Étape',from:(oldStage&&STAGE_MAP[oldStage])?STAGE_MAP[oldStage].label:'—',to:STAGE_MAP[newStage].label}];
   if(lost){ patch.lostReason=lost.reason; patch.lostComment=lost.comment||''; changes.push({field:'lostReason',fieldLabel:'Motif de perte',from:(c&&c.lostReason)||'—',to:lost.reason}); }
@@ -2613,6 +2685,15 @@ function moveStage(contactId,newStage,lost){
     toast('Étape mise à jour : '+STAGE_MAP[newStage].label);
     logAudit('contact', contactId, c?c.name:contactId, 'update', changes);
   }).catch(function(e){ toast('Erreur : '+e.message); });
+}
+/* 1re prise en charge : enregistre la date et passe le lead de « Nouveau » à « À qualifier » (§5) */
+function markFirstContact(c){
+  if(!c || c.isPartner || c.firstContactAt) return;
+  var now=nowISO(), took=businessMinutes(c.createdAt,now), ok=took<=leadSlaTarget(c);
+  S.db.collection('contacts').doc(c._id).update({firstContactAt:now}).then(function(){
+    logAudit('contact', c._id, c.name, 'update', [{field:'firstContactAt',fieldLabel:'1re prise en charge',from:'—',to:fmtDateTime(now)+' ('+fmtMinutes(took)+' ouvrées'+(ok?'':', hors délai')+')'}]);
+    if(c.stage==='nouveau') moveStage(c._id,'a_qualifier');
+  }).catch(function(){});
 }
 function modalLostReason(contactId){
   var c=byId(S.contacts,contactId);
@@ -2773,6 +2854,7 @@ document.addEventListener('click',function(e){
       .then(function(ref){
         toast('Échange ajouté à l\'historique.');
         logAudit('interaction', ref.id, (INTERACTION_TYPES[type]||type)+' avec '+(cForLog?cForLog.name:'un contact'), 'create', null);
+        markFirstContact(cForLog);
       }).catch(function(e2){ toast('Erreur : '+e2.message); });
     return;
   }
